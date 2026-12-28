@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=41';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=42';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -227,12 +227,81 @@ function valutazioniCliente(c){
     return (contatto&&vc&&contatto===vc)||(nome&&normTesto(v.nome)===nome);
   }).sort((a,b)=>(dataValutazione(a)||0)-(dataValutazione(b)||0));
 }
+
+const NON_SALVATO='<p class="muted">Non salvato in questa valutazione.</p>';
+function sezioni47Html(v){
+  const r=v.riepilogo||{};
+  const giornata=(r.giornataTipo||[]).length
+    ? '<ul>'+r.giornataTipo.map(x=>`<li><strong>${esc(x.pasto)}:</strong> ${esc(x.idea)}</li>`).join('')+'</ul>' : NON_SALVATO;
+  const ricette=(r.ricette||[]).length
+    ? r.ricette.map(x=>`<article class="ricetta"><h5>${esc(x.nome)}</h5><p><strong>Ingredienti:</strong> ${esc(x.ingredienti)}</p><p>${esc(x.preparazione)}</p></article>`).join('') : NON_SALVATO;
+  const all=r.allenamento;
+  const allenamento=all
+    ? `<p>${esc(typeof all==='string'?all:all.settimana||'')}</p>${all.recupero?`<p><strong>Recupero:</strong> ${esc(all.recupero)}</p>`:''}` : NON_SALVATO;
+  const passi=(r.prossimiPassi||[]).length
+    ? '<ol>'+r.prossimiPassi.map(x=>`<li>${esc(x)}</li>`).join('')+'</ol>' : NON_SALVATO;
+  return `<section><h4>4. Giornata tipo</h4>${giornata}</section>
+    <section><h4>5. Ricette semplici secondo gusti e intolleranze</h4><p class="muted">Gusti: ${esc(v.gusti||'—')} · Intolleranze: ${esc(v.intolleranze||'—')}</p>${ricette}</section>
+    <section><h4>6. Allenamento e recupero</h4>${allenamento}</section>
+    <section><h4>7. Prossimi passi</h4>${passi}</section>`;
+}
+function testoValutazioneCompleta(v){
+  const r=v.riepilogo||{}, prodotti=v.proposta||r.proposta||[];
+  const righe=[
+    'Valutazione benessere - Nicolas Varani',
+    'Nome: '+(v.nome||'-')+' · Data: '+dataTesto(v)+' · Obiettivo: '+(v.obiettivo||'-'),
+    'Numeri indicativi: BMI '+(r.bmi??'-')+', energia obiettivo '+(r.kcalObiettivo??'-')+' kcal, proteine '+(r.proteineG??'-')+' g, acqua '+(r.acquaL??'-')+' L.',
+    '',
+    'Prodotti consigliati e come usarli:'
+  ];
+  if(r.medico) righe.push('Prima il medico: nessuna proposta automatica.');
+  else if(prodotti.length) prodotti.forEach(x=>righe.push('- '+(x.nomeCatalogo||x.prodotto)+(x.codice?' ('+x.codice+')':'')+': '+(x.uso||'secondo etichetta')+(x.durata?' · '+x.durata:'')));
+  else righe.push('Non salvato in questa valutazione.');
+  righe.push('','4. Giornata tipo');
+  if((r.giornataTipo||[]).length) r.giornataTipo.forEach(x=>righe.push('- '+x.pasto+': '+x.idea));
+  else righe.push('Non salvato in questa valutazione.');
+  righe.push('','5. Ricette semplici secondo gusti e intolleranze','Gusti: '+(v.gusti||'-')+' · Intolleranze: '+(v.intolleranze||'-'));
+  if((r.ricette||[]).length) r.ricette.forEach(x=>righe.push('- '+x.nome+': '+x.ingredienti+' '+x.preparazione));
+  else righe.push('Non salvato in questa valutazione.');
+  righe.push('','6. Allenamento e recupero');
+  if(r.allenamento) righe.push(typeof r.allenamento==='string'?r.allenamento:(r.allenamento.settimana||''), r.allenamento.recupero?'Recupero: '+r.allenamento.recupero:'');
+  else righe.push('Non salvato in questa valutazione.');
+  righe.push('','7. Prossimi passi');
+  if((r.prossimiPassi||[]).length) r.prossimiPassi.forEach((x,i)=>righe.push((i+1)+'. '+x));
+  else righe.push('Non salvato in questa valutazione.');
+  righe.push('','Valori stimati e indicativi, non diagnosi. Controlla allergeni e modalità in etichetta; dubbi o terapie: senti il medico.');
+  return righe.filter(x=>x!==undefined).join('\n');
+}
+function pulsantiValutazioneCompleta(v,i){
+  const testo=encodeURIComponent(testoValutazioneCompleta(v));
+  return `<div class="row"><button data-copy-valutazione="${i}">Copia testo completo valutazione</button>
+    <a class="button" target="_blank" rel="noopener" href="https://wa.me/?text=${testo}">Invia valutazione WhatsApp</a>
+    <a class="button" href="mailto:?subject=${encodeURIComponent('La tua valutazione benessere - Nicolas Varani')}&body=${testo}">Invia valutazione email</a>
+    <button data-print-valutazione="${i}">Stampa valutazione</button>
+    <span class="muted" data-valutazione-esito="${i}" role="status"></span></div>`;
+}
+function bindValutazioneCompleta(){
+  $$('[data-copy-valutazione]').forEach(b=>b.onclick=async()=>{
+    await navigator.clipboard.writeText(testoValutazioneCompleta(valutazioni[Number(b.dataset.copyValutazione)]));
+    $$(`[data-valutazione-esito="${b.dataset.copyValutazione}"]`).forEach(e=>e.textContent='Testo completo copiato.');
+  });
+  $$('[data-print-valutazione]').forEach(b=>b.onclick=()=>{
+    const v=valutazioni[Number(b.dataset.printValutazione)];
+    const w=window.open('','_blank');
+    if(!w){alert('Finestra di stampa bloccata dal browser: usa Copia testo completo valutazione.');return;}
+    w.document.write('<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Valutazione benessere</title><style>body{font-family:Arial,sans-serif;line-height:1.5;margin:32px;color:#111}pre{white-space:pre-wrap;font:inherit}</style></head><body><pre>'+esc(testoValutazioneCompleta(v))+'</pre></body></html>');
+    w.document.close(); w.focus(); w.print();
+  });
+}
 function valutazioniClienteHtml(c){
   const list=valutazioniCliente(c);
   if(!list.length)return '<section><h4>Valutazioni di questo cliente</h4><p class="muted">Nessuna valutazione collegata a questa scheda (collegamento per contatto o nome uguale).</p></section>';
-  return '<section><h4>Valutazioni di questo cliente ('+list.length+')</h4><p class="muted">Storico per controlli, dalla più vecchia alla più recente.</p><ul>'+
-    list.map(v=>{const r=v.riepilogo||{};const prodotti=(v.proposta||r.proposta||[]).map(x=>x.nomeCatalogo?x.nomeCatalogo+' ('+x.codice+')':x.prodotto).join(', ');
-      return '<li><strong>'+esc(dataTesto(v))+'</strong> · Obiettivo: '+esc(v.obiettivo||'—')+' · BMI '+(r.bmi??'—')+' · Energia obiettivo '+(r.kcalObiettivo??'—')+' kcal · Proteine '+(r.proteineG??'—')+' g'+(prodotti?'<br>Prodotti consigliati: '+esc(prodotti):'')+'</li>';}).join('')+'</ul></section>';
+  return '<section><h4>Valutazioni di questo cliente ('+list.length+')</h4><p class="muted">Storico per controlli, dalla più vecchia alla più recente.</p>'+
+    list.map(v=>{const r=v.riepilogo||{},i=valutazioni.indexOf(v);
+      const prodotti=(v.proposta||r.proposta||[]).map(x=>'<li><strong>'+esc(x.nomeCatalogo||x.prodotto)+'</strong>'+(x.codice?' <span class="codice">'+esc(x.codice)+'</span>':'')+' — '+esc(x.uso||'secondo etichetta')+(x.durata?' · '+esc(x.durata):'')+'</li>').join('');
+      return '<details><summary><strong>'+esc(dataTesto(v))+'</strong> · Obiettivo: '+esc(v.obiettivo||'—')+' · BMI '+(r.bmi??'—')+' · Energia obiettivo '+(r.kcalObiettivo??'—')+' kcal · Proteine '+(r.proteineG??'—')+' g</summary>'
+        +'<section><h4>Prodotti consigliati e come usarli</h4>'+(r.medico?'<p><strong>Prima il medico.</strong> Nessuna proposta automatica.</p>':prodotti?'<ul>'+prodotti+'</ul>':NON_SALVATO)+'</section>'
+        +sezioni47Html(v)+pulsantiValutazioneCompleta(v,i)+'</details>';}).join('')+'</section>';
 }
 function renderClients(){
   const box=$('#clienti');
@@ -296,7 +365,7 @@ function renderClients(){
       <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p>${etichetteClienteHtml}${ordineHtml}${valutazioniClienteHtml(c)}</article></details>`;
   const find=id=>clients.find(x=>String(x.id)===String(id));
   $('#clienteSelezionato').onchange=e=>{selectedClientId=e.target.value;clientDetailOpen=false, linkHgo='';renderClients();};
-  const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;};
+  const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;}; bindValutazioneCompleta();
   $$('[data-copy-code]').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.copyCode));
   $$('[data-copy-order]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(ordineTesto);
     const e=$('#ordineEsito'); if(e)e.textContent='Elenco ordine copiato: codice x quantità — nome.';});
@@ -331,8 +400,8 @@ function renderValutazioni(){
       <p>Gusti: ${esc(v.gusti||'—')} · Intolleranze: ${esc(v.intolleranze||'—')}</p>
       ${prodotti?`<ul>${prodotti}</ul>`:''}
       ${(()=>{const btn=pulsantiEtichette((v.proposta||r.proposta||[]).filter(p=>p.codice).map(p=>({name:p.nomeCatalogo||p.prodotto,code:p.codice})),'Invia etichette prodotti consigliati WhatsApp','Invia etichette prodotti consigliati email');return btn?`<div class="row">${btn}</div>`:'';})()}
-      ${(r.giornataTipo||[]).length?`<p><strong>Giornata tipo:</strong> ${r.giornataTipo.map(x=>esc(x.pasto)+': '+esc(x.idea)).join(' · ')}</p>`:''}
-      ${(r.ricette||[]).length?`<p><strong>Ricette:</strong> ${r.ricette.map(x=>esc(x.nome)).join('; ')}</p>`:''}
+      ${sezioni47Html(v)}
+      ${pulsantiValutazioneCompleta(v,i)}
       <div class="row"><button data-copy-ricontatto="${i}">Copia testo WhatsApp ricontatto</button><span class="muted" id="copiaEsito${i}"></span></div>
       ${r.medico?'<p class="notice">Scheda cliente non creata automaticamente: prima il medico, nessuna proposta prodotti.</p>':`
       <div class="crea-scheda">
@@ -345,6 +414,7 @@ function renderValutazioni(){
       </div>`}
     </details><div class="row"><button data-del-valutazione="${i}">Elimina valutazione</button><span class="muted" id="eliminaEsito${i}" role="status"></span></div></article>`}).join('')
     ||'<p>Nessuna valutazione ricevuta in archivio.</p>';
+  bindValutazioneCompleta();
   $$('[data-crea-scheda]').forEach(b=>b.onclick=async()=>{
     const i=Number(b.dataset.creaScheda),v=valutazioni[i],esito=$('#schedaEsito'+i);
     const opzioni={scontoPct:Number($('#scontoValutazione'+i)?.value||0),modo:$('#modoValutazione'+i)?.value||'B'};
