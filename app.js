@@ -212,6 +212,27 @@ function renderClients(){
       <td><input type="checkbox" ${it.included?'checked':''} data-inc="${c.id}:${idx}"> Somma</td>
       <td>${eur(prezzo)}</td><td><button data-remove="${c.id}:${idx}">Rimuovi</button></td></tr>`;
   }).join('');
+  const ordineItems=(c.items||[]).map(it=>({it,p:products.find(x=>x.code===it.code)}))
+    .filter(({it,p})=>p&&it.included&&Number(it.qty)>0);
+  let ordineCosto=0,ordineVolume=0,volumeParziale=false;
+  const ordineRows=ordineItems.map(({it,p})=>{
+    const costo=costoNicolas(p,percMio), qty=Number(it.qty);
+    if(costo!=null)ordineCosto+=costo*qty;
+    if(p.volumeMy!=null)ordineVolume+=Number(p.volumeMy)*qty; else volumeParziale=true;
+    return `<tr><td><span class="codice">${esc(p.code)}</span> <button data-copy-code="${esc(p.code)}">Copia codice</button><br>${esc(p.name)}</td>
+      <td>${qty}</td><td>${eur(costo)}${costo!=null&&qty!==1?`<br><span class="muted">tot. ${eur(costo*qty)}</span>`:''}</td>
+      <td><a class="button" target="_blank" rel="noopener" href="https://www.myherbalife.com/it-IT/Shop/Catalog/Items/Index/Ds/${encodeURIComponent(p.code)}">Apri in MyHerbalife</a></td></tr>`;
+  }).join('');
+  const ordineTesto=ordineItems.map(({it,p})=>`${p.code} x ${Number(it.qty)} — ${p.name}`).join('\n');
+  const ordineHtml=`<section class="ordine-my"><h4>Prepara ordine MyHerbalife</h4>
+    ${ordineRows?`<table><tr><th>Codice e prodotto</th><th>Quantità</th><th>Costo tuo</th><th>MyHerbalife</th></tr>${ordineRows}</table>
+    <p class="totale">Totale costo tuo: ${eur(ordineCosto)}</p>
+    <p class="muted">Punti volume: ${ordineVolume.toLocaleString('it-IT',{maximumFractionDigits:2})}${volumeParziale?' (parziale: volume non disponibile per qualche prodotto)':''}</p>
+    <div class="row"><button data-copy-order="${esc(c.id)}">Copia elenco ordine</button>
+    <a class="button" target="_blank" rel="noopener" href="https://www.myherbalife.com/it-IT/Shop/Catalog/Items/Search/Ds?searchText=*">Apri MyHerbalife catalogo/ricerca</a></div>
+    <p class="muted" id="ordineEsito" role="status"></p>`
+    :'<p class="muted">Nessun prodotto da ordinare: attiva “Somma” e metti quantità maggiore di 0.</p>'}
+    <p class="notice">Nessun ordine automatico: apri i prodotti, mettili nel carrello MyHerbalife e <strong>controlla carrello prima di pagare</strong>.</p></section>`;
   box.innerHTML=`
     <label class="cliente-selettore">Scegli cliente
       <select id="clienteSelezionato">
@@ -230,10 +251,13 @@ function renderClients(){
       <button data-del-client="${c.id}">Elimina scheda</button></div>
       ${rows?`<table><tr><th>Prodotto</th><th>Qtà</th><th>Totale</th><th>Prezzo cliente</th><th></th></tr>${rows}</table>`
         :'<p class="muted">Nessun prodotto in scheda. Aggiungilo dal catalogo con “Aggiungi questo prodotto al cliente…”.</p>'}
-      <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p></article></details>`;
+      <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p>${ordineHtml}</article></details>`;
   const find=id=>clients.find(x=>String(x.id)===String(id));
   $('#clienteSelezionato').onchange=e=>{selectedClientId=e.target.value;clientDetailOpen=false;renderClients();};
   const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;};
+  $$('[data-copy-code]').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.copyCode));
+  $$('[data-copy-order]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(ordineTesto);
+    const e=$('#ordineEsito'); if(e)e.textContent='Elenco ordine copiato: codice x quantità — nome.';});
   $$('[data-qty]').forEach(i=>i.onchange=async()=>{const[id,idx]=i.dataset.qty.split(':');const x=find(id);x.items[idx].qty=Math.max(0,Number(i.value||0));await persistClient(x);renderClients();});
   $$('[data-inc]').forEach(i=>i.onchange=async()=>{const[id,idx]=i.dataset.inc.split(':');const x=find(id);x.items[idx].included=i.checked;await persistClient(x);renderClients();});
   $$('[data-remove]').forEach(b=>b.onclick=async()=>{const[id,idx]=b.dataset.remove.split(':');const x=find(id);x.items.splice(idx,1);await persistClient(x);renderClients();});
