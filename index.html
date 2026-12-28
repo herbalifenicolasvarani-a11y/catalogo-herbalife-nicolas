@@ -15,7 +15,8 @@
   <div class="brand"><span class="logo">NV</span><div><strong>Nicolas Varani</strong><small>Consulente personale · Valutazione benessere</small></div></div>
   <nav>
     <button data-view="valutazione" class="navbtn active" aria-selected="true">Valutazione pubblica<small>da inviare alle persone</small></button>
-    <button data-view="privata" class="navbtn" aria-selected="false">Area privata Nicolas<small>solo tu: catalogo, costi, clienti</small></button>
+    <button data-view="privata" class="navbtn" aria-selected="false">Area privata Nicolas<small>solo tu: catalogo e costi</small></button>
+    <button data-view="clienti" class="navbtn" aria-selected="false">Schedario clienti<small>schede e valutazioni</small></button>
   </nav>
 </header>
 <main>
@@ -23,7 +24,7 @@
     <div class="hero card">
       <p class="eyebrow">Valutazione pubblica · da inviare alle persone</p><h1>La tua valutazione benessere gratuita</h1>
       <p>Scegli le risposte con un tocco, in pochi minuti. Alla fine vedi subito il report completo: numeri, prodotti consigliati, giornata tipo e ricette. Nicolas riceve i risultati e ti ricontatta personalmente. Supporto al benessere generale: non è una diagnosi né una terapia.</p>
-      <p class="version">Versione GitHub+Firebase v3.9 · 28/12/2026</p>
+      <p class="version">Versione GitHub+Firebase v4.0 · 28/12/2026</p>
     </div>
     <form id="formValutazione" class="card">
       <h2>1. Contatto e consenso</h2>
@@ -137,7 +138,7 @@
 
   <section id="view-privata" class="view">
     <div class="card">
-      <p class="eyebrow">Solo Nicolas · non inviare questo accesso alle persone</p><h1>Area privata Nicolas (solo tu, catalogo/costi/clienti)</h1><p>Qui vedi catalogo con costi, schede clienti e valutazioni ricevute. La valutazione pubblica è l’altra scheda, quella da mandare alle persone.</p>
+      <p class="eyebrow">Solo Nicolas · non inviare questo accesso alle persone</p><h1>Area privata Nicolas (solo tu, catalogo/costi)</h1><p>Qui vedi catalogo con costi, link valutazione e import. Schede clienti e valutazioni ricevute sono nella scheda Schedario clienti.</p>
       <p id="statoFirebase" class="notice"></p>
       <form id="formLogin" class="hidden">
         <label>Email<input id="loginEmail" type="email" autocomplete="username"></label>
@@ -186,6 +187,15 @@
         <div id="prodotti"></div>
       </div>
 
+    </div>
+  </section>
+  <section id="view-clienti" class="view">
+    <div class="card">
+      <p class="eyebrow">Solo Nicolas · schede e valutazioni dei tuoi clienti</p><h1>Schedario clienti</h1>
+      <p>Qui trovi tutte le schede clienti e le valutazioni ricevute, per i controlli nel tempo.</p>
+      <p id="clientiLoginMsg" class="notice">Per vedere schede e valutazioni entra prima in Area privata Nicolas con la tua password.</p>
+    </div>
+    <div id="clientiContenuto" class="hidden">
       <div class="card">
         <h2>Schede clienti</h2>
         <form id="formCliente" class="grid">
@@ -214,8 +224,8 @@ document.querySelectorAll('.navbtn').forEach(function(b){b.addEventListener('cli
  document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('active',v.id==='view-'+b.dataset.view)});
  history.replaceState(null,'','#'+b.dataset.view); window.scrollTo(0,0);
 })});
-if(location.hash==='#privata'){var b=document.querySelector('[data-view="privata"]'); if(b)b.click();}
+if(location.hash==='#privata'||location.hash==='#clienti'){var b=document.querySelector('[data-view="'+location.hash.slice(1)+'"]'); if(b)b.click();}
 </script>
-<script type="module" src="app.js?v=39"></script>
+<script type="module" src="app.js?v=40"></script>
 </body>
 </html>

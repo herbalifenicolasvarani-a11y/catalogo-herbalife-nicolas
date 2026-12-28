@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=39';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=40';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9,15 +9,15 @@ fetch('data/prodotti-pubblici.json').then(r=>r.ok?r.json():[]).then(d=>catalogoP
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 function showView(view){
-  const v=view==='privata'?'privata':'valutazione';
+  const v=['privata','clienti'].includes(view)?view:'valutazione';
   $$('.navbtn').forEach(x=>{x.classList.toggle('active',x.dataset.view===v);x.setAttribute('aria-selected',x.dataset.view===v?'true':'false');});
   $$('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+v));
   if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 $$('.navbtn').forEach(b=>b.onclick=()=>showView(b.dataset.view));
-window.addEventListener('hashchange',()=>showView(location.hash==='#privata'?'privata':'valutazione'));
-showView(location.hash==='#privata'?'privata':'valutazione');
+window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
+showView(location.hash.slice(1));
 
 async function initFirebase(){
   if(!firebaseConfigured) return null;
@@ -404,7 +404,7 @@ function renderShare(){
   };
 }
 async function showPrivate(){
-  $('#privataContenuto').classList.remove('hidden');
+  $('#privataContenuto').classList.remove('hidden'); $('#clientiContenuto').classList.remove('hidden'); $('#clientiLoginMsg').classList.add('hidden');
   $('#percMio').value=percMio; renderCategories(); renderShare(); renderProducts(); renderClients(); renderValutazioni();
 }
 ['cerca','categoria','filtroCatalogo'].forEach(id=>$('#'+id).addEventListener('input',renderProducts));
@@ -444,11 +444,11 @@ $('#fileImport').addEventListener('change',async e=>{
     $('#formLogin').classList.toggle('hidden',!!u);
     $('#privataAzioni').classList.toggle('hidden',!u);
     if(u){
-      if(u.email!==window.OWNER_EMAIL){$('#statoFirebase').textContent='Account non proprietario: accesso ai dati negato dalle regole.';return;}
+      if(u.email!==window.OWNER_EMAIL){$('#statoFirebase').textContent='Account non proprietario: accesso ai dati negato dalle regole.';$('#privataContenuto').classList.add('hidden');$('#clientiContenuto').classList.add('hidden');$('#clientiLoginMsg').classList.remove('hidden');return;}
       $('#statoFirebase').textContent='Accesso proprietario attivo: '+u.email;
       try{await loadFirestorePrivate();}catch(e){$('#statoFirebase').textContent='Firestore non leggibile: controlla regole e import iniziale. Catalogo locale di riserva.';}
       await showPrivate();
-    } else $('#privataContenuto').classList.add('hidden');
+    } else { $('#privataContenuto').classList.add('hidden'); $('#clientiContenuto').classList.add('hidden'); $('#clientiLoginMsg').classList.remove('hidden'); }
   });
   $('#formLogin').addEventListener('submit',async e=>{e.preventDefault();
     try{await fb.signInWithEmailAndPassword(fb.auth,$('#loginEmail').value,$('#loginPassword').value);}
