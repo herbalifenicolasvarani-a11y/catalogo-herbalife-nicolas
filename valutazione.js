@@ -229,3 +229,30 @@ export function aggiornaSchedaConValutazione(esistente,nuova){
     origine:nuova.origine||esistente.origine,scontoPct:nuova.scontoPct,modo:nuova.modo,items},
     aggiunti,giaPresenti};
 }
+
+// ---------- Modifiche mie di Nicolas su valutazione ricevuta ----------
+export function chiaveNoteValutazione(v){
+  return 'nv-note-valutazione-'+String(v?.id||'senza-id');
+}
+export function noteValutazione(v,storage){
+  if(typeof v?.noteNicolas==='string')return v.noteNicolas;
+  try{return storage?.getItem(chiaveNoteValutazione(v))||'';}catch{return '';}
+}
+export async function salvaNoteValutazione(v,note,{fb=null,user=null,storage=null}={}){
+  const testo=String(note??'').trim();
+  if(fb&&user&&v?.id){
+    try{
+      await fb.setDoc(fb.doc(fb.db,'valutazioni',String(v.id)),{noteNicolas:testo},{merge:true});
+      v.noteNicolas=testo;
+      try{storage?.removeItem(chiaveNoteValutazione(v));}catch{}
+      return {dove:'firestore',note:testo};
+    }catch{
+      try{storage?.setItem(chiaveNoteValutazione(v),testo);}catch{}
+      v.noteNicolas=testo;
+      return {dove:'locale',note:testo,errore:true};
+    }
+  }
+  try{storage?.setItem(chiaveNoteValutazione(v),testo);}catch{}
+  if(v)v.noteNicolas=testo;
+  return {dove:'locale',note:testo};
+}

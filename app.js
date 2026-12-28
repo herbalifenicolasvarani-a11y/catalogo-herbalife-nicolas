@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=44';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione,noteValutazione,salvaNoteValutazione} from './valutazione.js?v=45';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -280,16 +280,41 @@ function testoValutazioneCompleta(v){
   righe.push('','7. Prossimi passi');
   if((r.prossimiPassi||[]).length) r.prossimiPassi.forEach((x,i)=>righe.push((i+1)+'. '+x));
   else righe.push('Non salvato in questa valutazione.');
+  const modifiche=noteValutazione(v,localStorage).trim();
+  if(modifiche)righe.push('','Modifiche di Nicolas (ingredienti, colazione, pasti, ricette)',modifiche);
   righe.push('','Valori stimati e indicativi, non diagnosi. Controlla allergeni e modalità in etichetta; dubbi o terapie: senti il medico.');
   return righe.filter(x=>x!==undefined).join('\n');
 }
+function modificheMieHtml(v,i){
+  return `<section class="modifiche-mie"><h4>Modifiche mie (ingredienti, colazione, pasti, ricette)</h4>
+    <label>Aggiunte o cambi tuoi a ingredienti, colazione, pasti e ricette
+    <textarea rows="4" data-note-text="${i}" placeholder="Es. Colazione: aggiungi... · Ricetta: cambia...">${esc(noteValutazione(v,localStorage))}</textarea></label>
+    <div class="row"><button data-save-note="${i}">Salva modifiche</button>
+    <span class="muted" data-note-esito="${i}" role="status"></span></div></section>`;
+}
 function pulsantiValutazioneCompleta(v,i){
   const testo=encodeURIComponent(testoValutazioneCompleta(v));
-  return `<div class="row"><button data-copy-valutazione="${i}">Copia testo completo valutazione</button>
+  return `<div data-pulsanti-valutazione="${i}"><div class="row"><button data-copy-valutazione="${i}">Copia testo completo valutazione</button>
     <a class="button" target="_blank" rel="noopener" href="https://wa.me/?text=${testo}">Invia valutazione WhatsApp</a>
     <a class="button" href="mailto:?subject=${encodeURIComponent('La tua valutazione benessere - Nicolas Varani')}&body=${testo}">Invia valutazione email</a>
     <button data-print-valutazione="${i}">Stampa valutazione</button>
-    <span class="muted" data-valutazione-esito="${i}" role="status"></span></div>`;
+    <span class="muted" data-valutazione-esito="${i}" role="status"></span></div></div>`;
+}
+function bindNoteNicolas(){
+  $$('[data-save-note]').forEach(b=>b.onclick=async()=>{
+    const i=Number(b.dataset.saveNote),v=valutazioni[i]; if(!v)return;
+    const area=b.closest('.modifiche-mie')?.querySelector('textarea');
+    b.disabled=true;
+    try{
+      const esito=await salvaNoteValutazione(v,area?.value||'',{fb,user,storage:localStorage});
+      $$(`[data-note-text="${i}"]`).forEach(t=>t.value=esito.note);
+      $$(`[data-pulsanti-valutazione="${i}"]`).forEach(box=>box.innerHTML=pulsantiValutazioneCompleta(v,i));
+      bindValutazioneCompleta();
+      $$(`[data-note-esito="${i}"]`).forEach(e=>e.textContent=esito.dove==='firestore'
+        ?'Modifiche salvate nel tuo archivio Firebase.'
+        :(esito.errore?'Archivio Firebase non raggiunto: modifiche salvate su questo dispositivo.':'Modifiche salvate su questo dispositivo.'));
+    }finally{ b.disabled=false; }
+  });
 }
 function bindValutazioneCompleta(){
   $$('[data-copy-valutazione]').forEach(b=>b.onclick=async()=>{
@@ -313,7 +338,7 @@ function valutazioniClienteHtml(c){
       return '<details><summary><strong>'+esc(v.nome||c.name||'Valutazione')+' · '+esc(dataTesto(v))+'</strong> <span class="muted">(tocca per aprire)</span></summary>'
         +'<p>Obiettivo: '+esc(v.obiettivo||'—')+' · BMI '+(r.bmi??'—')+' · Energia obiettivo '+(r.kcalObiettivo??'—')+' kcal · Proteine '+(r.proteineG??'—')+' g</p>'
         +'<section><h4>Prodotti consigliati e come usarli</h4>'+(r.medico?'<p><strong>Prima il medico.</strong> Nessuna proposta automatica.</p>':prodotti?'<ul>'+prodotti+'</ul>':NON_SALVATO)+'</section>'
-        +sezioni47Html(v)+pulsantiValutazioneCompleta(v,i)+'</details>';}).join('')+'</section>';
+        +sezioni47Html(v)+modificheMieHtml(v,i)+pulsantiValutazioneCompleta(v,i)+'</details>';}).join('')+'</section>';
 }
 function renderClients(){
   const box=$('#clienti');
@@ -378,7 +403,7 @@ function renderClients(){
       <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p>${etichetteClienteHtml}${ordineHtml}${valutazioniClienteHtml(c)}</article></details>`;
   const find=id=>clients.find(x=>String(x.id)===String(id));
   $('#clienteSelezionato').onchange=e=>{selectedClientId=e.target.value;clientDetailOpen=false, linkHgo='';renderClients();};
-  const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;}; bindValutazioneCompleta();
+  const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;}; bindValutazioneCompleta(); bindNoteNicolas();
   $$('[data-copy-code]').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.copyCode));
   $$('[data-copy-order]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(ordineTesto);
     const e=$('#ordineEsito'); if(e)e.textContent='Elenco ordine copiato: codice x quantità — nome.';});
@@ -414,6 +439,7 @@ function renderValutazioni(){
       ${prodotti?`<ul>${prodotti}</ul>`:''}
       ${(()=>{const btn=pulsantiEtichette((v.proposta||r.proposta||[]).filter(p=>p.codice).map(p=>({name:p.nomeCatalogo||p.prodotto,code:p.codice})),'Invia etichette prodotti consigliati WhatsApp','Invia etichette prodotti consigliati email');return btn?`<div class="row">${btn}</div>`:'';})()}
       ${sezioni47Html(v)}
+      ${modificheMieHtml(v,i)}
       ${pulsantiValutazioneCompleta(v,i)}
       <div class="row"><button data-copy-ricontatto="${i}">Copia testo WhatsApp ricontatto</button><span class="muted" id="copiaEsito${i}"></span></div>
       ${r.medico?'<p class="notice">Scheda cliente non creata automaticamente: prima il medico, nessuna proposta prodotti.</p>':`
@@ -427,7 +453,7 @@ function renderValutazioni(){
       </div>`}
     <div class="row"><button data-del-valutazione="${i}">Elimina valutazione</button><span class="muted" id="eliminaEsito${i}" role="status"></span></div></details></article>`}).join('')
     ||'<p>Nessuna valutazione ricevuta in archivio.</p>';
-  bindValutazioneCompleta();
+  bindValutazioneCompleta(); bindNoteNicolas();
   $$('[data-crea-scheda]').forEach(b=>b.onclick=async()=>{
     const i=Number(b.dataset.creaScheda),v=valutazioni[i],esito=$('#schedaEsito'+i);
     const opzioni={scontoPct:Number($('#scontoValutazione'+i)?.value||0),modo:$('#modoValutazione'+i)?.value||'B'};
