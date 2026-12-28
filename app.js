@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=37';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=38';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -79,7 +79,7 @@ $('#formValutazione').addEventListener('submit',async e=>{
       ${stat('Vita/fianchi',r.vitaFianchi)}${stat('Vita/altezza',r.vitaAltezza)}
       ${stat('Acqua indicativa',r.acquaL&&r.acquaL+' L',r.acquaDichiarataL?'ora circa '+r.acquaDichiarataL+' L':'')}
       ${stat('Sonno dichiarato',r.sonnoOre&&r.sonnoOre+' h',r.stress?'stress '+r.stress:'')}
-    </div>
+    </div>${r.datiExtraTesto?`<p><strong>Dati extra:</strong> ${esc(r.datiExtraTesto)}</p>`:''}
     <h3>2. Calorie e macro indicativi</h3><div class="stats">
       ${stat('Metabolismo basale',r.metabolismoBasaleKcal&&r.metabolismoBasaleKcal+' kcal')}
       ${stat('Fabbisogno stimato',r.fabbisognoKcal&&r.fabbisognoKcal+' kcal','fattore attività '+r.fattoreAttivita)}
@@ -339,7 +339,6 @@ function renderValutazioni(){
     const e=$('#copiaEsito'+b.dataset.copyRicontatto); if(e)e.textContent='Testo copiato.';
   });
 }
-const LINK_MUSE='https://muse.ai/s/valutazione-nicolas-varani-xzxu6x0xojxcbxjxsxl/c7QeXQRcDxpxIHw00h2VRTdCgKgGO3jm0uNUEqvJcvA';
 function renderShare(){
   const link=location.origin+location.pathname+'#valutazione';
   $('#linkValutazione').value=link;
@@ -348,8 +347,6 @@ function renderShare(){
   $('#btnShareEmail').href='mailto:?subject='+encodeURIComponent('Valutazione benessere gratuita - Nicolas Varani')+'&body='+encodeURIComponent(testo);
   $('#btnCopiaLink').onclick=()=>navigator.clipboard.writeText(link);
   $('#btnApriGitHub').href=link;
-  $('#linkMuse').value=LINK_MUSE; $('#btnApriMuse').href=LINK_MUSE;
-  $('#btnCopiaMuse').onclick=()=>navigator.clipboard.writeText(LINK_MUSE);
   const inp=$('#linkHgo'); inp.value=linkHgo||'';
   const aggiornaHgo=()=>{ const v=inp.value.trim(), ok=/^https:\/\//i.test(v);
     $('#btnApriHgo').href=ok?v:'#'; $('#btnApriHgo').classList.toggle('hidden',!ok);

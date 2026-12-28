@@ -23,7 +23,7 @@
     <div class="hero card">
       <p class="eyebrow">Valutazione pubblica · da inviare alle persone</p><h1>La tua valutazione benessere gratuita</h1>
       <p>Scegli le risposte con un tocco, in pochi minuti. Alla fine vedi subito il report completo: numeri, prodotti consigliati, giornata tipo e ricette. Nicolas riceve i risultati e ti ricontatta personalmente. Supporto al benessere generale: non è una diagnosi né una terapia.</p>
-      <p class="version">Versione GitHub+Firebase v3.7 · 28/12/2026</p>
+      <p class="version">Versione GitHub+Firebase v3.8 · 28/12/2026</p>
     </div>
     <form id="formValutazione" class="card">
       <h2>1. Contatto e consenso</h2>
@@ -116,6 +116,19 @@
         <label class="check"><input type="checkbox" name="disturbiAlimentari"> Disturbi alimentari</label>
         <label class="check"><input type="checkbox" name="minore"> Sono minorenne</label>
       </fieldset>
+      <h2>6. Dati extra (tipo HGO, facoltativi)</h2>
+      <div class="grid">
+        <label>Circonferenza polso (cm)<input name="polso" type="number" step="0.1" min="5" max="40"></label>
+        <label>Circonferenza collo (cm)<input name="collo" type="number" step="0.1" min="10" max="80"></label>
+        <label>Circonferenza braccio (cm)<input name="braccio" type="number" step="0.1" min="10" max="80"></label>
+        <label>Circonferenza polpaccio (cm)<input name="polpaccio" type="number" step="0.1" min="10" max="80"></label>
+        <label>Percentuale grasso conosciuta (%)<input name="grassoPct" type="number" step="0.1" min="1" max="80"></label>
+        <label>Peso obiettivo (kg)<input name="pesoObiettivo" type="number" step="0.1" min="20" max="400"></label>
+        <label>Taglia abiti<input name="taglia" placeholder="Es. M, 48…"></label>
+        <label>Tipo lavoro<select name="lavoro"><option value="">Scegli…</option><option>Seduto</option><option>In piedi</option><option>In movimento</option><option>Fisico</option></select></label>
+        <label>Fumo<select name="fumo"><option value="">Scegli…</option><option>No</option><option>Sì</option></select></label>
+        <label>Alcol<select name="alcol"><option value="">Scegli…</option><option>Mai</option><option>Raro</option><option>Spesso</option></select></label>
+      </div>
       <button class="primary" type="submit">Invia valutazione a Nicolas</button>
       <p id="esitoValutazione" role="status"></p>
     </form>
@@ -140,7 +153,7 @@
 
     <div id="privataContenuto" class="hidden">
       <div class="card">
-        <h2>I miei link valutazione da confrontare</h2>
+        <h2>I miei link valutazione</h2>
         <h3>1. Valutazione Nicolas (tuo GitHub)</h3>
         <p class="muted">Sito tuo, risultati nel tuo archivio Firebase.</p>
         <input id="linkValutazione" readonly>
@@ -150,14 +163,7 @@
           <a id="btnShareWa" class="button" target="_blank" rel="noopener">Invia tramite WhatsApp</a>
           <a id="btnShareEmail" class="button">Invia via email</a>
         </div>
-        <h3>2. Valutazione confronto Muse</h3>
-        <p class="muted">Solo per confronto, ospitato Muse.</p>
-        <input id="linkMuse" readonly>
-        <div class="row">
-          <button id="btnCopiaMuse">Copia link</button>
-          <a id="btnApriMuse" class="button" target="_blank" rel="noopener">Apri</a>
-        </div>
-        <h3>3. Valutazione HGO personale (solo se hai un tuo account)</h3>
+        <h3>2. Valutazione HGO personale (solo se hai un tuo account)</h3>
         <p class="notice">Incolla solo il link del <strong>tuo</strong> account HGO, non quello di Claudia: con il suo link i risultati arrivano a lei.</p>
         <label>Il mio link personale HGO<input id="linkHgo" type="url" placeholder="https://scan.hgoweb.com/u/…"></label>
         <div class="row">
@@ -210,6 +216,6 @@ document.querySelectorAll('.navbtn').forEach(function(b){b.addEventListener('cli
 })});
 if(location.hash==='#privata'){var b=document.querySelector('[data-view="privata"]'); if(b)b.click();}
 </script>
-<script type="module" src="app.js?v=37"></script>
+<script type="module" src="app.js?v=38"></script>
 </body>
 </html>
