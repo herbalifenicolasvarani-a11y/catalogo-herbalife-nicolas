@@ -30,3 +30,5 @@ legend{font-weight:700;padding:0 6px}
 .prodotto-consigliato{border:1px solid #b9d8bf;background:#f4f9f4;border-radius:14px;padding:12px 14px;margin:10px 0}
 .prodotto-consigliato h4{margin:.1em 0 .4em}
 #riepilogo h3{border-top:2px solid #dbe7db;padding-top:12px;margin-top:18px}
+
+.view{display:none}.view.active{display:block}
