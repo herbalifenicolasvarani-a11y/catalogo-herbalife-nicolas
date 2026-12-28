@@ -256,3 +256,43 @@ export async function salvaNoteValutazione(v,note,{fb=null,user=null,storage=nul
   if(v)v.noteNicolas=testo;
   return {dove:'locale',note:testo};
 }
+
+// ---------- Giornata modificabile di Nicolas su valutazione ricevuta ----------
+export const PASTI_GIORNATA=['Colazione','Spuntino','Pranzo','Cena','Altro'];
+export function normalizzaGiornata(righe){
+  if(!Array.isArray(righe))return null;
+  return righe.map(x=>({
+    pasto:PASTI_GIORNATA.includes(x?.pasto)?x.pasto:'Altro',
+    idea:String(x?.idea??'').trim()
+  })).filter(x=>x.idea);
+}
+export function chiaveGiornataValutazione(v){
+  return 'nv-giornata-valutazione-'+String(v?.id||'senza-id');
+}
+export function giornataValutazione(v,storage){
+  const salvata=normalizzaGiornata(v?.giornataNicolas);
+  if(salvata)return salvata;
+  try{
+    const locale=storage?.getItem(chiaveGiornataValutazione(v));
+    if(locale!=null)return normalizzaGiornata(JSON.parse(locale))||[];
+  }catch{}
+  return null;
+}
+export async function salvaGiornataValutazione(v,righe,{fb=null,user=null,storage=null}={}){
+  const giornata=normalizzaGiornata(righe)||[];
+  if(fb&&user&&v?.id){
+    try{
+      await fb.setDoc(fb.doc(fb.db,'valutazioni',String(v.id)),{giornataNicolas:giornata},{merge:true});
+      v.giornataNicolas=giornata;
+      try{storage?.removeItem(chiaveGiornataValutazione(v));}catch{}
+      return {dove:'firestore',giornata};
+    }catch{
+      try{storage?.setItem(chiaveGiornataValutazione(v),JSON.stringify(giornata));}catch{}
+      v.giornataNicolas=giornata;
+      return {dove:'locale',giornata,errore:true};
+    }
+  }
+  try{storage?.setItem(chiaveGiornataValutazione(v),JSON.stringify(giornata));}catch{}
+  if(v)v.giornataNicolas=giornata;
+  return {dove:'locale',giornata};
+}

@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione,noteValutazione,salvaNoteValutazione} from './valutazione.js?v=45';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione,noteValutazione,salvaNoteValutazione,PASTI_GIORNATA,giornataValutazione,salvaGiornataValutazione} from './valutazione.js?v=46';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -240,10 +240,16 @@ function valutazioniCliente(c){
 }
 
 const NON_SALVATO='<p class="muted">Non salvato in questa valutazione.</p>';
-function sezioni47Html(v){
-  const r=v.riepilogo||{};
-  const giornata=(r.giornataTipo||[]).length
-    ? '<ul>'+r.giornataTipo.map(x=>`<li><strong>${esc(x.pasto)}:</strong> ${esc(x.idea)}</li>`).join('')+'</ul>' : NON_SALVATO;
+function giornataHtml(righe){
+  return righe.length
+    ? '<ul>'+righe.map(x=>`<li><strong>${esc(x.pasto)}:</strong> ${esc(x.idea)}</li>`).join('')+'</ul>'
+    : '<p class="muted">Nessun pasto inserito.</p>';
+}
+function sezioni47Html(v,i){
+  const r=v.riepilogo||{}, giornataMia=giornataValutazione(v,localStorage);
+  const giornata=giornataMia
+    ? giornataHtml(giornataMia)
+    : ((r.giornataTipo||[]).length ? giornataHtml(r.giornataTipo) : NON_SALVATO);
   const ricette=(r.ricette||[]).length
     ? r.ricette.map(x=>`<article class="ricetta"><h5>${esc(x.nome)}</h5><p><strong>Ingredienti:</strong> ${esc(x.ingredienti)}</p><p>${esc(x.preparazione)}</p></article>`).join('') : NON_SALVATO;
   const all=r.allenamento;
@@ -251,7 +257,7 @@ function sezioni47Html(v){
     ? `<p>${esc(typeof all==='string'?all:all.settimana||'')}</p>${all.recupero?`<p><strong>Recupero:</strong> ${esc(all.recupero)}</p>`:''}` : NON_SALVATO;
   const passi=(r.prossimiPassi||[]).length
     ? '<ol>'+r.prossimiPassi.map(x=>`<li>${esc(x)}</li>`).join('')+'</ol>' : NON_SALVATO;
-  return `<section><h4>4. Giornata tipo</h4>${giornata}</section>
+  return `<section data-giornata-sezione="${i}"><h4>4. Giornata tipo${giornataMia?' (modificata da Nicolas)':''}</h4>${giornata}</section>
     <section><h4>5. Ricette semplici secondo gusti e intolleranze</h4><p class="muted">Gusti: ${esc(v.gusti||'—')} · Intolleranze: ${esc(v.intolleranze||'—')}</p>${ricette}</section>
     <section><h4>6. Allenamento e recupero</h4>${allenamento}</section>
     <section><h4>7. Prossimi passi</h4>${passi}</section>`;
@@ -268,8 +274,13 @@ function testoValutazioneCompleta(v){
   if(r.medico) righe.push('Prima il medico: nessuna proposta automatica.');
   else if(prodotti.length) prodotti.forEach(x=>righe.push('- '+(x.nomeCatalogo||x.prodotto)+(x.codice?' ('+x.codice+')':'')+': '+(x.uso||'secondo etichetta')+(x.durata?' · '+x.durata:'')));
   else righe.push('Non salvato in questa valutazione.');
-  righe.push('','4. Giornata tipo');
-  if((r.giornataTipo||[]).length) r.giornataTipo.forEach(x=>righe.push('- '+x.pasto+': '+x.idea));
+  const giornataMia=giornataValutazione(v,localStorage);
+  righe.push('','4. Giornata tipo'+(giornataMia?' (modificata da Nicolas)':''));
+  if(giornataMia){
+    if(giornataMia.length) giornataMia.forEach(x=>righe.push('- '+x.pasto+': '+x.idea));
+    else righe.push('Nessun pasto inserito.');
+  }
+  else if((r.giornataTipo||[]).length) r.giornataTipo.forEach(x=>righe.push('- '+x.pasto+': '+x.idea));
   else righe.push('Non salvato in questa valutazione.');
   righe.push('','5. Ricette semplici secondo gusti e intolleranze','Gusti: '+(v.gusti||'-')+' · Intolleranze: '+(v.intolleranze||'-'));
   if((r.ricette||[]).length) r.ricette.forEach(x=>righe.push('- '+x.nome+': '+x.ingredienti+' '+x.preparazione));
@@ -284,6 +295,65 @@ function testoValutazioneCompleta(v){
   if(modifiche)righe.push('','Modifiche di Nicolas (ingredienti, colazione, pasti, ricette)',modifiche);
   righe.push('','Valori stimati e indicativi, non diagnosi. Controlla allergeni e modalità in etichetta; dubbi o terapie: senti il medico.');
   return righe.filter(x=>x!==undefined).join('\n');
+}
+
+function righeGiornataEditor(v){
+  const salvata=giornataValutazione(v,localStorage);
+  if(salvata)return salvata.length?salvata:[{pasto:'Spuntino',idea:''}];
+  const automatica=(v.riepilogo?.giornataTipo||[]).map(x=>({
+    pasto:/colazione/i.test(x.pasto)?'Colazione':/pranzo/i.test(x.pasto)?'Pranzo':/cena/i.test(x.pasto)?'Cena':/spuntino/i.test(x.pasto)?'Spuntino':'Altro',
+    idea:x.idea||''
+  }));
+  return automatica.length?automatica:[
+    {pasto:'Colazione',idea:'Formula 1 secondo etichetta'},
+    {pasto:'Spuntino',idea:''},
+    {pasto:'Pranzo',idea:''},
+    {pasto:'Spuntino',idea:''},
+    {pasto:'Cena',idea:''}
+  ];
+}
+function rigaGiornataHtml(x={pasto:'Spuntino',idea:''}){
+  return `<div class="giornata-riga">
+    <select data-giornata-pasto aria-label="Pasto">${PASTI_GIORNATA.map(p=>`<option value="${p}" ${p===x.pasto?'selected':''}>${p}</option>`).join('')}</select>
+    <input type="text" data-giornata-idea value="${esc(x.idea||'')}" placeholder="Es. Formula 1 + frutta" aria-label="Cosa mangiare">
+    <button type="button" data-remove-giornata-riga>Togli riga</button>
+  </div>`;
+}
+function giornataMiaHtml(v,i){
+  return `<section class="giornata-mia" data-giornata-editor="${i}"><h4>Giornata mia modificabile</h4>
+    <p class="muted">Cambia pasti e contenuti, aggiungi o togli spuntini. Esempio: Colazione, Formula 1 + quello che vuoi aggiungere.</p>
+    <div data-giornata-righe>${righeGiornataEditor(v).map(rigaGiornataHtml).join('')}</div>
+    <div class="row"><button type="button" data-add-giornata-riga="${i}">Aggiungi pasto/spuntino</button>
+    <button type="button" data-save-giornata="${i}">Salva giornata</button>
+    <span class="muted" data-giornata-esito="${i}" role="status"></span></div></section>`;
+}
+function bindGiornataNicolas(){
+  $$('[data-add-giornata-riga]').forEach(b=>b.onclick=()=>{
+    b.closest('[data-giornata-editor]')?.querySelector('[data-giornata-righe]')
+      ?.insertAdjacentHTML('beforeend',rigaGiornataHtml());
+    bindGiornataNicolas();
+  });
+  $$('[data-remove-giornata-riga]').forEach(b=>b.onclick=()=>b.closest('.giornata-riga')?.remove());
+  $$('[data-save-giornata]').forEach(b=>b.onclick=async()=>{
+    const i=Number(b.dataset.saveGiornata),v=valutazioni[i]; if(!v)return;
+    const editor=b.closest('[data-giornata-editor]');
+    const righe=[...(editor?.querySelectorAll('.giornata-riga')||[])].map(r=>({
+      pasto:r.querySelector('[data-giornata-pasto]')?.value||'Altro',
+      idea:r.querySelector('[data-giornata-idea]')?.value||''
+    }));
+    b.disabled=true;
+    try{
+      const esito=await salvaGiornataValutazione(v,righe,{fb,user,storage:localStorage});
+      $$(`[data-giornata-editor="${i}"]`).forEach(box=>box.outerHTML=giornataMiaHtml(v,i));
+      $$(`[data-giornata-sezione="${i}"]`).forEach(box=>box.outerHTML=
+        `<section data-giornata-sezione="${i}"><h4>4. Giornata tipo (modificata da Nicolas)</h4>${giornataHtml(esito.giornata)}</section>`);
+      $$(`[data-pulsanti-valutazione="${i}"]`).forEach(box=>box.innerHTML=pulsantiValutazioneCompleta(v,i));
+      bindGiornataNicolas(); bindValutazioneCompleta();
+      $$(`[data-giornata-esito="${i}"]`).forEach(e=>e.textContent=esito.dove==='firestore'
+        ?'Giornata salvata nel tuo archivio Firebase.'
+        :(esito.errore?'Archivio Firebase non raggiunto: giornata salvata su questo dispositivo.':'Giornata salvata su questo dispositivo.'));
+    }finally{ b.disabled=false; }
+  });
 }
 function modificheMieHtml(v,i){
   return `<section class="modifiche-mie"><h4>Modifiche mie (ingredienti, colazione, pasti, ricette)</h4>
@@ -338,7 +408,7 @@ function valutazioniClienteHtml(c){
       return '<details><summary><strong>'+esc(v.nome||c.name||'Valutazione')+' · '+esc(dataTesto(v))+'</strong> <span class="muted">(tocca per aprire)</span></summary>'
         +'<p>Obiettivo: '+esc(v.obiettivo||'—')+' · BMI '+(r.bmi??'—')+' · Energia obiettivo '+(r.kcalObiettivo??'—')+' kcal · Proteine '+(r.proteineG??'—')+' g</p>'
         +'<section><h4>Prodotti consigliati e come usarli</h4>'+(r.medico?'<p><strong>Prima il medico.</strong> Nessuna proposta automatica.</p>':prodotti?'<ul>'+prodotti+'</ul>':NON_SALVATO)+'</section>'
-        +sezioni47Html(v)+modificheMieHtml(v,i)+pulsantiValutazioneCompleta(v,i)+'</details>';}).join('')+'</section>';
+        +sezioni47Html(v,i)+giornataMiaHtml(v,i)+modificheMieHtml(v,i)+pulsantiValutazioneCompleta(v,i)+'</details>';}).join('')+'</section>';
 }
 function renderClients(){
   const box=$('#clienti');
@@ -403,7 +473,7 @@ function renderClients(){
       <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p>${etichetteClienteHtml}${ordineHtml}${valutazioniClienteHtml(c)}</article></details>`;
   const find=id=>clients.find(x=>String(x.id)===String(id));
   $('#clienteSelezionato').onchange=e=>{selectedClientId=e.target.value;clientDetailOpen=false, linkHgo='';renderClients();};
-  const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;}; bindValutazioneCompleta(); bindNoteNicolas();
+  const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;}; bindValutazioneCompleta(); bindNoteNicolas(); bindGiornataNicolas();
   $$('[data-copy-code]').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.copyCode));
   $$('[data-copy-order]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(ordineTesto);
     const e=$('#ordineEsito'); if(e)e.textContent='Elenco ordine copiato: codice x quantità — nome.';});
@@ -438,7 +508,8 @@ function renderValutazioni(){
       <p>Gusti: ${esc(v.gusti||'—')} · Intolleranze: ${esc(v.intolleranze||'—')}</p>
       ${prodotti?`<ul>${prodotti}</ul>`:''}
       ${(()=>{const btn=pulsantiEtichette((v.proposta||r.proposta||[]).filter(p=>p.codice).map(p=>({name:p.nomeCatalogo||p.prodotto,code:p.codice})),'Invia etichette prodotti consigliati WhatsApp','Invia etichette prodotti consigliati email');return btn?`<div class="row">${btn}</div>`:'';})()}
-      ${sezioni47Html(v)}
+      ${sezioni47Html(v,i)}
+      ${giornataMiaHtml(v,i)}
       ${modificheMieHtml(v,i)}
       ${pulsantiValutazioneCompleta(v,i)}
       <div class="row"><button data-copy-ricontatto="${i}">Copia testo WhatsApp ricontatto</button><span class="muted" id="copiaEsito${i}"></span></div>
@@ -453,7 +524,7 @@ function renderValutazioni(){
       </div>`}
     <div class="row"><button data-del-valutazione="${i}">Elimina valutazione</button><span class="muted" id="eliminaEsito${i}" role="status"></span></div></details></article>`}).join('')
     ||'<p>Nessuna valutazione ricevuta in archivio.</p>';
-  bindValutazioneCompleta(); bindNoteNicolas();
+  bindValutazioneCompleta(); bindNoteNicolas(); bindGiornataNicolas();
   $$('[data-crea-scheda]').forEach(b=>b.onclick=async()=>{
     const i=Number(b.dataset.creaScheda),v=valutazioni[i],esito=$('#schedaEsito'+i);
     const opzioni={scontoPct:Number($('#scontoValutazione'+i)?.value||0),modo:$('#modoValutazione'+i)?.value||'B'};
