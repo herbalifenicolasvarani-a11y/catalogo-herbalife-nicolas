@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=38';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=39';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -196,6 +196,30 @@ function renderProducts(){
     await persistClient(c); selectedClientId=String(c.id); clientDetailOpen=true; renderClients(); sel.value='';
   });
 }
+
+function dataValutazione(v){
+  const x=v?.creataIl;
+  if(x?.toDate)return x.toDate();
+  if(x?.seconds)return new Date(x.seconds*1000);
+  const d=x?new Date(x):null;
+  return d&&!isNaN(d)?d:null;
+}
+function dataTesto(v){const d=dataValutazione(v);return d?d.toLocaleDateString('it-IT'):'data non indicata';}
+const normTesto=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
+function valutazioniCliente(c){
+  const contatto=normTesto(c.contatto), nome=normTesto(c.name);
+  return valutazioni.filter(v=>{
+    const vc=normTesto(v.contatto||[v.email,v.telefono].filter(Boolean).join(' | '));
+    return (contatto&&vc&&contatto===vc)||(nome&&normTesto(v.nome)===nome);
+  }).sort((a,b)=>(dataValutazione(a)||0)-(dataValutazione(b)||0));
+}
+function valutazioniClienteHtml(c){
+  const list=valutazioniCliente(c);
+  if(!list.length)return '<section><h4>Valutazioni di questo cliente</h4><p class="muted">Nessuna valutazione collegata a questa scheda (collegamento per contatto o nome uguale).</p></section>';
+  return '<section><h4>Valutazioni di questo cliente ('+list.length+')</h4><p class="muted">Storico per controlli, dalla più vecchia alla più recente.</p><ul>'+
+    list.map(v=>{const r=v.riepilogo||{};const prodotti=(v.proposta||r.proposta||[]).map(x=>x.nomeCatalogo?x.nomeCatalogo+' ('+x.codice+')':x.prodotto).join(', ');
+      return '<li><strong>'+esc(dataTesto(v))+'</strong> · Obiettivo: '+esc(v.obiettivo||'—')+' · BMI '+(r.bmi??'—')+' · Energia obiettivo '+(r.kcalObiettivo??'—')+' kcal · Proteine '+(r.proteineG??'—')+' g'+(prodotti?'<br>Prodotti consigliati: '+esc(prodotti):'')+'</li>';}).join('')+'</ul></section>';
+}
 function renderClients(){
   const box=$('#clienti');
   if(!clients.length){ selectedClientId='', clientDetailOpen=false, linkHgo=''; box.innerHTML='<p>Nessuna scheda cliente. Aggiungi il primo cliente qui sopra.</p>'; return; }
@@ -251,7 +275,7 @@ function renderClients(){
       <button data-del-client="${c.id}">Elimina scheda</button></div>
       ${rows?`<table><tr><th>Prodotto</th><th>Qtà</th><th>Totale</th><th>Prezzo cliente</th><th></th></tr>${rows}</table>`
         :'<p class="muted">Nessun prodotto in scheda. Aggiungilo dal catalogo con “Aggiungi questo prodotto al cliente…”.</p>'}
-      <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p>${ordineHtml}</article></details>`;
+      <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p>${ordineHtml}${valutazioniClienteHtml(c)}</article></details>`;
   const find=id=>clients.find(x=>String(x.id)===String(id));
   $('#clienteSelezionato').onchange=e=>{selectedClientId=e.target.value;clientDetailOpen=false, linkHgo='';renderClients();};
   const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;};
@@ -279,7 +303,7 @@ function renderValutazioni(){
     const r=v.riepilogo||{}, d=v.dati||{};
     const prodotti=(v.proposta||r.proposta||[]).map(p=>`<li><strong>${esc(p.nomeCatalogo||p.prodotto)}</strong> ${p.codice?`<span class="codice">${esc(p.codice)}</span>`:''} — ${esc(p.uso||'')} · ${esc(p.durata||'')}</li>`).join('');
     return `<article class="valutazione">
-    <h3>${esc(v.nome)}</h3><p>${esc(v.contatto||[v.email,v.telefono].filter(Boolean).join(' | '))} · Obiettivo: ${esc(v.obiettivo)}</p>
+    <h3>${esc(v.nome)} · ${esc(dataTesto(v))}</h3><p>${esc(v.contatto||[v.email,v.telefono].filter(Boolean).join(' | '))} · Obiettivo: ${esc(v.obiettivo)}</p>
     <p>BMI ${r.bmi??'—'} · Energia obiettivo ${r.kcalObiettivo??'—'} kcal · Proteine ${r.proteineG??'—'} g · Acqua ${r.acquaL??'—'} L</p>
     <p>${r.medico?'<strong>Prima il medico.</strong>':'Prodotti: '+esc((v.proposta||r.proposta||[]).map(p=>p.nomeCatalogo||p.prodotto).join(', '))}</p>
     <details><summary>Dettaglio completo per ricontatto</summary>
@@ -300,7 +324,7 @@ function renderValutazioni(){
         <button class="primary" data-crea-scheda="${i}">Aggiungi scheda cliente dai prodotti consigliati</button>
         <p class="muted" id="schedaEsito${i}" role="status"></p>
       </div>`}
-    </details></article>`}).join('')
+    </details><div class="row"><button data-del-valutazione="${i}">Elimina valutazione</button><span class="muted" id="eliminaEsito${i}" role="status"></span></div></article>`}).join('')
     ||'<p>Nessuna valutazione ricevuta in archivio.</p>';
   $$('[data-crea-scheda]').forEach(b=>b.onclick=async()=>{
     const i=Number(b.dataset.creaScheda),v=valutazioni[i],esito=$('#schedaEsito'+i);
@@ -333,6 +357,21 @@ function renderValutazioni(){
     }catch(err){
       if(esito)esito.textContent='Salvataggio non riuscito: controlla accesso e connessione, poi riprova.';
     }finally{ b.disabled=false; }
+  });
+  $$('[data-del-valutazione]').forEach(b=>b.onclick=async()=>{
+    const i=Number(b.dataset.delValutazione),v=valutazioni[i]; if(!v)return;
+    if(!confirm('Elimino definitivamente la valutazione di '+(v.nome||'questa persona')+' del '+dataTesto(v)+'? La scheda cliente e i prodotti non vengono toccati.'))return;
+    b.disabled=true;
+    try{
+      if(fb&&user&&v.id)await fb.deleteDoc(fb.doc(fb.db,'valutazioni',String(v.id)));
+      valutazioni=valutazioni.filter(x=>x!==v);
+      renderValutazioni(); renderClients();
+      const box=$('#valutazioniRicevute');
+      if(box)box.insertAdjacentHTML('afterbegin','<p class="notice" role="status">Valutazione eliminata.</p>');
+    }catch(err){
+      const e=$('#eliminaEsito'+i); if(e)e.textContent='Eliminazione non riuscita: controlla accesso e connessione, poi riprova.';
+      b.disabled=false;
+    }
   });
   $$('[data-copy-ricontatto]').forEach(b=>b.onclick=async()=>{
     await navigator.clipboard.writeText(testoRicontatto(valutazioni[Number(b.dataset.copyRicontatto)]));
