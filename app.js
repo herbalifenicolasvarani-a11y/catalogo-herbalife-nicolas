@@ -4,7 +4,7 @@ const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'cu
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg=window.FIREBASE_CONFIG||{};
 const firebaseConfigured=!!cfg.apiKey&&!String(cfg.apiKey).includes('INCOLLA')&&!String(cfg.projectId||'').includes('INCOLLA');
-let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50, catalogoPubblico=[], selectedClientId='';
+let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50, catalogoPubblico=[], selectedClientId=''; clientDetailOpen=false;
 fetch('data/prodotti-pubblici.json').then(r=>r.ok?r.json():[]).then(d=>catalogoPubblico=Array.isArray(d)?d:[]).catch(()=>{});
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -132,9 +132,9 @@ async function loadLocalProducts(){
     products=normalizzaCategorie(d.products||[]); categories=[...new Set([...(d.categories||[]),...products.flatMap(p=>p.categories||[])])].sort(); percMio=d.percMio??50; return true;
   }catch{ return false; }
 }
-function saveLocal(){ localStorage.setItem('nv-clienti',JSON.stringify(clients)); localStorage.setItem('nv-perc',String(percMio)); }
+function saveLocal(){ localStorage.setItem('nv-clienti',JSON.stringify(clients)); localStorage.setItem('nv-perc',String(percMio)); localStorage.setItem('nv-link-hgo',linkHgo||''); }
 function loadLocal(){ try{clients=JSON.parse(localStorage.getItem('nv-clienti')||'[]')}catch{clients=[]}
-  percMio=Number(localStorage.getItem('nv-perc')||percMio); }
+  percMio=Number(localStorage.getItem('nv-perc')||percMio); linkHgo=localStorage.getItem('nv-link-hgo')||''; }
 async function loadFirestorePrivate(){
   const [ps,cs,vs,imp]=await Promise.all([
     fb.getDocs(fb.collection(fb.db,'prodotti')), fb.getDocs(fb.collection(fb.db,'clienti')),
@@ -143,7 +143,7 @@ async function loadFirestorePrivate(){
   if(ps.size){ products=normalizzaCategorie(ps.docs.map(x=>x.data())); categories=[...new Set(products.flatMap(p=>p.categories||[]))].sort(); }
   clients=cs.docs.map(x=>({id:x.id,...x.data()}));
   valutazioni=vs.docs.map(x=>({id:x.id,...x.data()}));
-  imp.docs.forEach(x=>{ if(x.id==='nicolas'&&x.data().percMio!=null) percMio=x.data().percMio; });
+  imp.docs.forEach(x=>{ if(x.id==='nicolas'){ if(x.data().percMio!=null)percMio=x.data().percMio; if(x.data().linkHgo!=null)linkHgo=x.data().linkHgo; } });
 }
 async function persistClient(c){
   if(fb&&user){ const ref=c.id&&String(c.id).length>8?fb.doc(fb.db,'clienti',String(c.id)):fb.doc(fb.collection(fb.db,'clienti'));
@@ -193,12 +193,12 @@ function renderProducts(){
     const c=clients.find(x=>String(x.id)===sel.value); if(!c)return;
     c.items=c.items||[]; const it=c.items.find(i=>i.code===sel.dataset.addClient);
     if(it)it.qty=(it.qty||0)+1; else c.items.push({code:sel.dataset.addClient,qty:1,included:true});
-    await persistClient(c); selectedClientId=String(c.id); renderClients(); sel.value='';
+    await persistClient(c); selectedClientId=String(c.id); clientDetailOpen=true; renderClients(); sel.value='';
   });
 }
 function renderClients(){
   const box=$('#clienti');
-  if(!clients.length){ selectedClientId=''; box.innerHTML='<p>Nessuna scheda cliente. Aggiungi il primo cliente qui sopra.</p>'; return; }
+  if(!clients.length){ selectedClientId=''; clientDetailOpen=false; box.innerHTML='<p>Nessuna scheda cliente. Aggiungi il primo cliente qui sopra.</p>'; return; }
   if(!clients.some(c=>String(c.id)===String(selectedClientId))) selectedClientId=String(clients[0].id);
   const c=clients.find(x=>String(x.id)===String(selectedClientId));
   let totale=0,costoTot=0;
@@ -218,6 +218,8 @@ function renderClients(){
         ${clients.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(c.id)?'selected':''}>${esc(x.name)}${x.obiettivo?' · '+esc(x.obiettivo):''} · sconto ${x.scontoPct}% · modo ${x.modo}</option>`).join('')}
       </select>
     </label>
+    <details class="cliente-dettaglio" id="dettaglioCliente" ${clientDetailOpen?'open':''}>
+      <summary><strong>${esc(c.name)}</strong>${c.obiettivo?' · '+esc(c.obiettivo):''} · sconto ${c.scontoPct}% · modo ${c.modo} · Totale cliente: ${eur(totale)} <span class="muted">(tocca per aprire/chiudere la scheda)</span></summary>
     <article class="cliente"><h3>${esc(c.name)}</h3>
       <p class="muted">Obiettivo: ${esc(c.obiettivo||'—')} · Sconto ${c.scontoPct}% · Modo ${c.modo} (${c.modo==='A'?'da listino My':'da prezzo Go'})</p>
       ${c.contatto?`<p class="muted">Contatto: ${esc(c.contatto)}</p>`:''}
@@ -228,9 +230,10 @@ function renderClients(){
       <button data-del-client="${c.id}">Elimina scheda</button></div>
       ${rows?`<table><tr><th>Prodotto</th><th>Qtà</th><th>Totale</th><th>Prezzo cliente</th><th></th></tr>${rows}</table>`
         :'<p class="muted">Nessun prodotto in scheda. Aggiungilo dal catalogo con “Aggiungi questo prodotto al cliente…”.</p>'}
-      <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p></article>`;
+      <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p></article></details>`;
   const find=id=>clients.find(x=>String(x.id)===String(id));
-  $('#clienteSelezionato').onchange=e=>{selectedClientId=e.target.value;renderClients();};
+  $('#clienteSelezionato').onchange=e=>{selectedClientId=e.target.value;clientDetailOpen=false;renderClients();};
+  const det=$('#dettaglioCliente'); if(det)det.ontoggle=()=>{clientDetailOpen=det.open;};
   $$('[data-qty]').forEach(i=>i.onchange=async()=>{const[id,idx]=i.dataset.qty.split(':');const x=find(id);x.items[idx].qty=Math.max(0,Number(i.value||0));await persistClient(x);renderClients();});
   $$('[data-inc]').forEach(i=>i.onchange=async()=>{const[id,idx]=i.dataset.inc.split(':');const x=find(id);x.items[idx].included=i.checked;await persistClient(x);renderClients();});
   $$('[data-remove]').forEach(b=>b.onclick=async()=>{const[id,idx]=b.dataset.remove.split(':');const x=find(id);x.items.splice(idx,1);await persistClient(x);renderClients();});
@@ -238,7 +241,7 @@ function renderClients(){
   $$('[data-modo]').forEach(i=>i.onchange=async()=>{const x=find(i.dataset.modo);x.modo=i.value;await persistClient(x);renderClients();renderProducts();});
   $$('[data-del-client]').forEach(b=>b.onclick=async()=>{const x=find(b.dataset.delClient);
     if(fb&&user&&String(x.id).length>8)await fb.deleteDoc(fb.doc(fb.db,'clienti',String(x.id)));
-    clients=clients.filter(y=>y!==x);selectedClientId='';saveLocal();renderClients();renderProducts();});
+    clients=clients.filter(y=>y!==x);selectedClientId=''; clientDetailOpen=false;saveLocal();renderClients();renderProducts();});
 }
 function testoRicontatto(v){
   const r=v.riepilogo||{}, prodotti=(v.proposta||r.proposta||[]).map(p=>p.nomeCatalogo?p.nomeCatalogo+' ('+p.codice+')':p.prodotto).join(', ');
@@ -297,7 +300,7 @@ function renderValutazioni(){
         msg='Scheda cliente creata con '+nuova.items.length+' prodotti consigliati.';
       }
       await persistClient(scheda);
-      selectedClientId=String(scheda.id);
+      selectedClientId=String(scheda.id); clientDetailOpen=true;
       renderClients(); renderProducts();
       const esitoScheda=$('#esitoSchedaCliente');
       if(esitoScheda){esitoScheda.textContent=msg+avvisoMancanti;esitoScheda.classList.remove('hidden');}
@@ -312,6 +315,7 @@ function renderValutazioni(){
     const e=$('#copiaEsito'+b.dataset.copyRicontatto); if(e)e.textContent='Testo copiato.';
   });
 }
+const LINK_MUSE='https://muse.ai/s/valutazione-nicolas-varani-xzxu6x0xojxcbxjxsxl/c7QeXQRcDxpxIHw00h2VRTdCgKgGO3jm0uNUEqvJcvA';
 function renderShare(){
   const link=location.origin+location.pathname+'#valutazione';
   $('#linkValutazione').value=link;
@@ -319,6 +323,25 @@ function renderShare(){
   $('#btnShareWa').href='https://wa.me/?text='+encodeURIComponent(testo);
   $('#btnShareEmail').href='mailto:?subject='+encodeURIComponent('Valutazione benessere gratuita - Nicolas Varani')+'&body='+encodeURIComponent(testo);
   $('#btnCopiaLink').onclick=()=>navigator.clipboard.writeText(link);
+  $('#btnApriGitHub').href=link;
+  $('#linkMuse').value=LINK_MUSE; $('#btnApriMuse').href=LINK_MUSE;
+  $('#btnCopiaMuse').onclick=()=>navigator.clipboard.writeText(LINK_MUSE);
+  const inp=$('#linkHgo'); inp.value=linkHgo||'';
+  const aggiornaHgo=()=>{ const v=inp.value.trim(), ok=/^https:\/\//i.test(v);
+    $('#btnApriHgo').href=ok?v:'#'; $('#btnApriHgo').classList.toggle('hidden',!ok);
+    $('#btnCopiaHgo').classList.toggle('hidden',!ok); };
+  inp.oninput=aggiornaHgo; aggiornaHgo();
+  $('#btnCopiaHgo').onclick=()=>navigator.clipboard.writeText(inp.value.trim());
+  $('#btnSalvaHgo').onclick=async()=>{
+    const v=inp.value.trim(), esito=$('#hgoEsito');
+    if(v&&!/^https:\/\//i.test(v)){ esito.textContent='Incolla un link completo che inizia con https://'; return; }
+    linkHgo=v; saveLocal();
+    if(fb&&user){ try{ await fb.setDoc(fb.doc(fb.db,'impostazioni','nicolas'),{linkHgo},{merge:true});
+      esito.textContent=v?'Link HGO tuo salvato nel tuo archivio Firebase.':'Link HGO rimosso.';
+    }catch(e){ esito.textContent='Salvato su questo dispositivo; archivio Firebase non raggiunto, riprova.'; } }
+    else esito.textContent='Salvato su questo dispositivo.';
+    aggiornaHgo();
+  };
 }
 async function showPrivate(){
   $('#privataContenuto').classList.remove('hidden');
@@ -326,12 +349,12 @@ async function showPrivate(){
 }
 ['cerca','categoria','filtroCatalogo'].forEach(id=>$('#'+id).addEventListener('input',renderProducts));
 $('#percMio').addEventListener('input',async e=>{percMio=Number(e.target.value||50);saveLocal();
-  if(fb&&user)await fb.setDoc(fb.doc(fb.db,'impostazioni','nicolas'),{percMio});
+  if(fb&&user)await fb.setDoc(fb.doc(fb.db,'impostazioni','nicolas'),{percMio},{merge:true});
   renderProducts();renderClients();});
 $('#formCliente').addEventListener('submit',async e=>{e.preventDefault();
   const c={id:Date.now(),name:$('#clienteNome').value.trim(),obiettivo:$('#clienteObiettivo').value.trim(),
     scontoPct:Number($('#clienteSconto').value||0),modo:$('#clienteModo').value,items:[]};
-  clients.push(c);await persistClient(c);selectedClientId=String(c.id);e.target.reset();renderClients();renderProducts();});
+  clients.push(c);await persistClient(c);selectedClientId=String(c.id);clientDetailOpen=true;e.target.reset();renderClients();renderProducts();});
 $('#fileImport').addEventListener('change',async e=>{
   const file=e.target.files[0]; if(!file||!fb||!user)return;
   const raw=JSON.parse(await file.text()), data=raw.data||raw;
@@ -341,7 +364,7 @@ $('#fileImport').addEventListener('change',async e=>{
     const items=(c.items||[]).map(it=>({...it,code:it.code||list.find(p=>p.id===it.productId)?.code})).filter(it=>it.code);
     await fb.setDoc(fb.doc(fb.db,'clienti',String(c.id)),{...c,items});
   }
-  if(data.percMio!=null)await fb.setDoc(fb.doc(fb.db,'impostazioni','nicolas'),{percMio:data.percMio});
+  if(data.percMio!=null)await fb.setDoc(fb.doc(fb.db,'impostazioni','nicolas'),{percMio:data.percMio},{merge:true});
   $('#importEsito').textContent=`Importati ${n} prodotti in Firestore.`;
   await loadFirestorePrivate(); await showPrivate();
 });
