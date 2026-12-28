@@ -41,4 +41,4 @@ legend{font-weight:700;padding:0 6px}
 
 .ordine-my{border:2px solid #b9d8bf;background:#f4f9f4;border-radius:14px;padding:12px 14px;margin:14px 0}.ordine-my h4{margin:.1em 0 .5em;font-size:1.08rem}.ordine-my table{background:#fff;border-radius:10px;overflow:hidden}.ordine-my .row{margin-top:10px}
 
-.giornata-riga{display:grid;grid-template-columns:150px 1fr auto;gap:8px;align-items:center;margin:8px 0}.giornata-riga select,.giornata-riga input{margin:0}@media(max-width:640px){.giornata-riga{grid-template-columns:1fr auto}.giornata-riga input{grid-column:1/-1}}
+.giornata-riga{border:1px solid var(--border,#ddd);border-radius:10px;padding:10px;margin:10px 0}.giornata-pasto{display:grid;grid-template-columns:150px auto;gap:8px;align-items:center;margin-bottom:8px}.giornata-voce{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0}.giornata-riga select,.giornata-riga input{margin:0;width:100%}@media(max-width:640px){.giornata-pasto{grid-template-columns:1fr auto}.giornata-voce{grid-template-columns:1fr auto}.giornata-voce input[data-giornata-dosaggio]{grid-column:1/-1}}

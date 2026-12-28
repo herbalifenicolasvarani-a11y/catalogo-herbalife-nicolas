@@ -259,12 +259,48 @@ export async function salvaNoteValutazione(v,note,{fb=null,user=null,storage=nul
 
 // ---------- Giornata modificabile di Nicolas su valutazione ricevuta ----------
 export const PASTI_GIORNATA=['Colazione','Spuntino','Pranzo','Cena','Altro'];
+export function testoVoceGiornata(voce){
+  const prodotto=String(voce?.prodotto??'').trim(), codice=String(voce?.codice??'').trim(),
+    dosaggio=String(voce?.dosaggio??'').trim();
+  if(!prodotto&&!dosaggio)return '';
+  if(prodotto.toLowerCase()==='altro'&&!codice)return dosaggio||'Altro';
+  return (prodotto||'Altro')+(codice?' ('+codice+')':'')+(dosaggio?' - '+dosaggio:'');
+}
+function normalizzaVoceGiornata(voce){
+  const prodotto=String(voce?.prodotto??'').trim(), codice=String(voce?.codice??'').trim(),
+    dosaggio=String(voce?.dosaggio??'').trim();
+  if(!prodotto&&!dosaggio)return null;
+  return {prodotto:prodotto||'Altro',...(codice?{codice}:{}),dosaggio};
+}
 export function normalizzaGiornata(righe){
   if(!Array.isArray(righe))return null;
-  return righe.map(x=>({
-    pasto:PASTI_GIORNATA.includes(x?.pasto)?x.pasto:'Altro',
-    idea:String(x?.idea??'').trim()
-  })).filter(x=>x.idea);
+  return righe.map(x=>{
+    let voci=Array.isArray(x?.voci)?x.voci.map(normalizzaVoceGiornata).filter(Boolean):[];
+    const ideaVecchia=String(x?.idea??'').trim();
+    if(!voci.length&&ideaVecchia)voci=[{prodotto:'Altro',dosaggio:ideaVecchia}];
+    return {
+      pasto:PASTI_GIORNATA.includes(x?.pasto)?x.pasto:'Altro',
+      voci,
+      idea:voci.map(testoVoceGiornata).filter(Boolean).join('; ')
+    };
+  }).filter(x=>x.voci.length);
+}
+export function opzioniProdottiGiornata(...cataloghi){
+  const viste=new Set(), opzioni=[];
+  for(const catalogo of cataloghi)for(const p of catalogo||[]){
+    const prodotto=String(p?.name||p?.prodotto||'').trim(), codice=String(p?.code||p?.codice||'').trim();
+    if(!prodotto)continue;
+    const chiave=(codice||prodotto).toLowerCase();
+    if(viste.has(chiave))continue;
+    viste.add(chiave);
+    opzioni.push({prodotto,codice,categorie:Array.isArray(p?.categories)?p.categories:(p?.categorie||[])});
+  }
+  return opzioni.sort((a,b)=>a.prodotto.localeCompare(b.prodotto,'it'));
+}
+export function filtraProdottiGiornata(opzioni,query){
+  const q=String(query||'').trim().toLowerCase();
+  if(!q)return [...(opzioni||[])];
+  return (opzioni||[]).filter(p=>[p.prodotto,p.codice,...(p.categorie||[])].join(' ').toLowerCase().includes(q));
 }
 export function chiaveGiornataValutazione(v){
   return 'nv-giornata-valutazione-'+String(v?.id||'senza-id');

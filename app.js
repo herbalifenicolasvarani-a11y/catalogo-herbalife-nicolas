@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione,noteValutazione,salvaNoteValutazione,PASTI_GIORNATA,giornataValutazione,salvaGiornataValutazione} from './valutazione.js?v=46';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione,noteValutazione,salvaNoteValutazione,PASTI_GIORNATA,giornataValutazione,salvaGiornataValutazione,opzioniProdottiGiornata} from './valutazione.js?v=47';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -29,7 +29,7 @@ function pulsantiEtichette(items,labelWhatsapp,labelEmail){
   return `<a class="button" target="_blank" rel="noopener" href="https://wa.me/?text=${testo}">${labelWhatsapp}</a>
         <a class="button" href="mailto:?subject=${oggetto}&body=${testo}">${labelEmail}</a>`;
 }
-fetch('data/prodotti-pubblici.json').then(r=>r.ok?r.json():[]).then(d=>catalogoPubblico=Array.isArray(d)?d:[]).catch(()=>{});
+fetch('data/prodotti-pubblici.json').then(r=>r.ok?r.json():[]).then(d=>{catalogoPubblico=Array.isArray(d)?d:[]; aggiornaDatalistProdottiGiornata();}).catch(()=>{});
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 function showView(view){
@@ -297,49 +297,91 @@ function testoValutazioneCompleta(v){
   return righe.filter(x=>x!==undefined).join('\n');
 }
 
+function aggiornaDatalistProdottiGiornata(){
+  if(!document.body)return;
+  let lista=document.querySelector('#giornata-prodotti-options');
+  if(!lista){lista=document.createElement('datalist');lista.id='giornata-prodotti-options';document.body.appendChild(lista);}
+  const opzioni=opzioniProdottiGiornata(products,catalogoPubblico);
+  lista.innerHTML='<option value="Altro" label="Altro: scrivi cosa nelle note/dosaggio"></option>'+
+    opzioni.map(p=>`<option value="${esc(p.prodotto)}${p.codice?' ('+esc(p.codice)+')':''}" label="${esc([p.codice,...(p.categorie||[])].filter(Boolean).join(' · '))}"></option>`).join('');
+}
+function voceGiornataDaIdea(idea=''){return {prodotto:idea?'Altro':'',dosaggio:idea||''};}
 function righeGiornataEditor(v){
   const salvata=giornataValutazione(v,localStorage);
-  if(salvata)return salvata.length?salvata:[{pasto:'Spuntino',idea:''}];
+  if(salvata)return salvata.length?salvata:[{pasto:'Spuntino',voci:[voceGiornataDaIdea()],idea:''}];
   const automatica=(v.riepilogo?.giornataTipo||[]).map(x=>({
     pasto:/colazione/i.test(x.pasto)?'Colazione':/pranzo/i.test(x.pasto)?'Pranzo':/cena/i.test(x.pasto)?'Cena':/spuntino/i.test(x.pasto)?'Spuntino':'Altro',
-    idea:x.idea||''
+    voci:[voceGiornataDaIdea(x.idea||'')],idea:x.idea||''
   }));
   return automatica.length?automatica:[
-    {pasto:'Colazione',idea:'Formula 1 secondo etichetta'},
-    {pasto:'Spuntino',idea:''},
-    {pasto:'Pranzo',idea:''},
-    {pasto:'Spuntino',idea:''},
-    {pasto:'Cena',idea:''}
+    {pasto:'Colazione',voci:[{prodotto:'Formula 1',dosaggio:'secondo etichetta'}]},
+    {pasto:'Spuntino',voci:[voceGiornataDaIdea()]},
+    {pasto:'Pranzo',voci:[voceGiornataDaIdea()]},
+    {pasto:'Spuntino',voci:[voceGiornataDaIdea()]},
+    {pasto:'Cena',voci:[voceGiornataDaIdea()]}
   ];
 }
-function rigaGiornataHtml(x={pasto:'Spuntino',idea:''}){
+function voceGiornataHtml(voce={prodotto:'',dosaggio:''}){
+  const valore=voce.prodotto+(voce.codice?' ('+voce.codice+')':'');
+  return `<div class="giornata-voce">
+    <input type="text" data-giornata-prodotto list="giornata-prodotti-options" value="${esc(valore)}" placeholder="Scrivi prodotto, es. aloe, o Altro" aria-label="Prodotto o altro">
+    <input type="text" data-giornata-dosaggio value="${esc(voce.dosaggio||'')}" placeholder="Dosaggio/note, es. 2 cucchiai" aria-label="Dosaggio o note">
+    <button type="button" data-remove-giornata-voce>Togli voce</button>
+  </div>`;
+}
+function rigaGiornataHtml(x={pasto:'Spuntino',voci:[voceGiornataDaIdea()]}){
+  const voci=(x.voci?.length?x.voci:[voceGiornataDaIdea(x.idea||'')]);
   return `<div class="giornata-riga">
-    <select data-giornata-pasto aria-label="Pasto">${PASTI_GIORNATA.map(p=>`<option value="${p}" ${p===x.pasto?'selected':''}>${p}</option>`).join('')}</select>
-    <input type="text" data-giornata-idea value="${esc(x.idea||'')}" placeholder="Es. Formula 1 + frutta" aria-label="Cosa mangiare">
-    <button type="button" data-remove-giornata-riga>Togli riga</button>
+    <div class="giornata-pasto">
+      <select data-giornata-pasto aria-label="Pasto">${PASTI_GIORNATA.map(p=>`<option value="${p}" ${p===x.pasto?'selected':''}>${p}</option>`).join('')}</select>
+      <button type="button" data-remove-giornata-riga>Togli riga</button>
+    </div>
+    <div data-giornata-voci>${voci.map(voceGiornataHtml).join('')}</div>
+    <button type="button" data-add-giornata-voce>Aggiungi prodotto al pasto</button>
   </div>`;
 }
 function giornataMiaHtml(v,i){
+  aggiornaDatalistProdottiGiornata();
   return `<section class="giornata-mia" data-giornata-editor="${i}"><h4>Giornata mia modificabile</h4>
-    <p class="muted">Cambia pasti e contenuti, aggiungi o togli spuntini. Esempio: Colazione, Formula 1 + quello che vuoi aggiungere.</p>
+    <p class="muted">Per ogni pasto scrivi il prodotto e scegli dalla tendina, poi dosaggio o note a fianco. Puoi aggiungere più prodotti, oppure Altro e scrivere a mano, es. fette biscottate.</p>
     <div data-giornata-righe>${righeGiornataEditor(v).map(rigaGiornataHtml).join('')}</div>
     <div class="row"><button type="button" data-add-giornata-riga="${i}">Aggiungi pasto/spuntino</button>
     <button type="button" data-save-giornata="${i}">Salva giornata</button>
     <span class="muted" data-giornata-esito="${i}" role="status"></span></div></section>`;
 }
+function voceGiornataDaInput(rigaVoce){
+  const grezzo=(rigaVoce.querySelector('[data-giornata-prodotto]')?.value||'').trim();
+  const dosaggio=(rigaVoce.querySelector('[data-giornata-dosaggio]')?.value||'').trim();
+  if(!grezzo&&!dosaggio)return null;
+  const opzioni=opzioniProdottiGiornata(products,catalogoPubblico);
+  const scelta=opzioni.find(p=>grezzo.toLowerCase()===(p.prodotto+(p.codice?' ('+p.codice+')':'')).toLowerCase())
+    ||opzioni.find(p=>p.prodotto.toLowerCase()===grezzo.toLowerCase())
+    ||opzioni.find(p=>p.codice&&p.codice.toLowerCase()===grezzo.toLowerCase());
+  if(scelta)return {prodotto:scelta.prodotto,...(scelta.codice?{codice:scelta.codice}:{}),dosaggio};
+  const conCodice=grezzo.match(/^(.*)\s+\(([^()]*)\)$/);
+  if(conCodice)return {prodotto:conCodice[1].trim(),codice:conCodice[2].trim(),dosaggio};
+  return {prodotto:grezzo||'Altro',dosaggio};
+}
 function bindGiornataNicolas(){
+  aggiornaDatalistProdottiGiornata();
   $$('[data-add-giornata-riga]').forEach(b=>b.onclick=()=>{
     b.closest('[data-giornata-editor]')?.querySelector('[data-giornata-righe]')
       ?.insertAdjacentHTML('beforeend',rigaGiornataHtml());
     bindGiornataNicolas();
   });
   $$('[data-remove-giornata-riga]').forEach(b=>b.onclick=()=>b.closest('.giornata-riga')?.remove());
+  $$('[data-add-giornata-voce]').forEach(b=>b.onclick=()=>{
+    b.closest('.giornata-riga')?.querySelector('[data-giornata-voci]')
+      ?.insertAdjacentHTML('beforeend',voceGiornataHtml());
+    bindGiornataNicolas();
+  });
+  $$('[data-remove-giornata-voce]').forEach(b=>b.onclick=()=>b.closest('.giornata-voce')?.remove());
   $$('[data-save-giornata]').forEach(b=>b.onclick=async()=>{
     const i=Number(b.dataset.saveGiornata),v=valutazioni[i]; if(!v)return;
     const editor=b.closest('[data-giornata-editor]');
     const righe=[...(editor?.querySelectorAll('.giornata-riga')||[])].map(r=>({
       pasto:r.querySelector('[data-giornata-pasto]')?.value||'Altro',
-      idea:r.querySelector('[data-giornata-idea]')?.value||''
+      voci:[...r.querySelectorAll('.giornata-voce')].map(voceGiornataDaInput).filter(Boolean)
     }));
     b.disabled=true;
     try{
