@@ -22,8 +22,8 @@
   <section id="view-valutazione" class="view active">
     <div class="hero card">
       <p class="eyebrow">Valutazione pubblica · da inviare alle persone</p><h1>La tua valutazione benessere gratuita</h1>
-      <p>Compila in pochi minuti. Nicolas riceve i risultati e ti ricontatta personalmente. Supporto al benessere generale: non è una diagnosi né una terapia.</p>
-      <p class="version">Versione GitHub+Firebase v2 · 28/12/2026</p>
+      <p>Scegli le risposte con un tocco, in pochi minuti. Alla fine vedi subito il report completo: numeri, prodotti consigliati, giornata tipo e ricette. Nicolas riceve i risultati e ti ricontatta personalmente. Supporto al benessere generale: non è una diagnosi né una terapia.</p>
+      <p class="version">Versione GitHub+Firebase v3 · 28/12/2026</p>
     </div>
     <form id="formValutazione" class="card">
       <h2>1. Contatto e consenso</h2>
@@ -38,18 +38,35 @@
         <label>Età<input name="eta" type="number" min="1" max="120"></label>
         <label>Peso kg<input name="peso" type="number" step="0.1" min="20" max="400"></label>
         <label>Altezza cm<input name="altezza" type="number" min="80" max="250"></label>
-        <label>Vita cm<input name="vita" type="number" step="0.1"></label>
-        <label>Fianchi cm<input name="fianchi" type="number" step="0.1"></label>
-        <label>Torace cm<input name="torace" type="number" step="0.1"></label>
-        <label>Coscia cm<input name="coscia" type="number" step="0.1"></label>
+        <label>Vita cm (facoltativo)<input name="vita" type="number" step="0.1"></label>
+        <label>Fianchi cm (facoltativo)<input name="fianchi" type="number" step="0.1"></label>
+        <label>Torace cm (facoltativo)<input name="torace" type="number" step="0.1"></label>
+        <label>Coscia cm (facoltativo)<input name="coscia" type="number" step="0.1"></label>
       </div>
+      <p class="muted">Circonferenze facoltative, con metro morbido senza stringere: vita all’ombelico, fianchi nel punto più largo, torace sotto le ascelle, coscia a metà. Se non le sai, lascia vuoto.</p>
 
-      <h2>3. Abitudini</h2>
+      <h2>3. Abitudini (scegli con un tocco)</h2>
       <div class="grid">
+        <label>Colazione abituale<select name="colazione">
+          <option value="">Scegli…</option><option>Niente / salto la colazione</option><option>Solo caffè o tè</option>
+          <option>Biscotti o brioche</option><option>Pane, fette biscottate o cereali</option><option>Yogurt o latte</option>
+          <option>Uova o colazione salata</option><option>Frullato / shake</option><option>Altro</option></select></label>
+        <label>Pasti al giorno<select name="pastiGiorno">
+          <option value="">Scegli…</option><option>1-2 pasti</option><option>3 pasti</option>
+          <option>3 pasti + 1 spuntino</option><option>3 pasti + 2 spuntini</option><option>Spizzico spesso</option></select></label>
+        <label>Acqua al giorno (bicchieri da circa 250 ml)<select name="acquaBicchieri">
+          <option value="">Scegli…</option><option value="2">Poca: circa 2 bicchieri (0,5 L)</option>
+          <option value="4">Circa 4 bicchieri (1 L)</option><option value="6">Circa 6 bicchieri (1,5 L)</option>
+          <option value="8">Circa 8 bicchieri (2 L)</option><option value="10">Circa 10 bicchieri (2,5 L)</option>
+          <option value="12">12 o più bicchieri (3 L o più)</option></select></label>
         <label>Attività fisica<select name="attivita"><option value="sedentario">Poca / sedentaria</option><option value="leggera">Leggera 1-2 volte/settimana</option><option value="media">Media 3-4 volte/settimana</option><option value="intensa">Intensa 5+ volte/settimana</option></select></label>
-        <label>Acqua al giorno (litri)<input name="acqua" type="number" step="0.1" min="0" max="10"></label>
-        <label>Colazione abituale<input name="colazione" placeholder="Es. caffè e brioche"></label>
-        <label>Sonno (ore)<input name="sonno" type="number" step="0.5" min="0" max="24"></label>
+        <label>Allenamenti a settimana<select name="allenamentiSettimana">
+          <option value="">Scegli…</option><option>0</option><option>1-2</option><option>3-4</option><option>5 o più</option></select></label>
+        <label>Sonno a notte<select name="sonno">
+          <option value="">Scegli…</option><option value="5">Meno di 6 ore</option><option value="6.5">Circa 6-7 ore</option>
+          <option value="7.5">Circa 7-8 ore</option><option value="9">Più di 8 ore</option></select></label>
+        <label>Stress percepito<select name="stress">
+          <option value="">Scegli…</option><option>Basso</option><option>Medio</option><option>Alto</option></select></label>
       </div>
 
       <h2>4. Obiettivo</h2>
@@ -62,11 +79,36 @@
           <option value="nutrizione">Nutrizione quotidiana</option>
         </select>
       </label>
-      <label>Note sull'obiettivo<textarea name="noteObiettivo" rows="2"></textarea></label>
+      <div class="grid">
+        <label>Peso in cui ti sentivi più a tuo agio (kg, facoltativo)<input name="pesoDesiderato" type="number" step="0.1" min="20" max="400"></label>
+        <label>In che periodo ti sentivi così?<select name="periodoComodo">
+          <option value="">Scegli…</option><option>Ultimo anno</option><option>2-5 anni fa</option>
+          <option>Più di 5 anni fa</option><option>Non ricordo</option></select></label>
+      </div>
+      <label>Note sull'obiettivo (facoltativo)<textarea name="noteObiettivo" rows="2"></textarea></label>
 
       <h2>5. Gusti e intolleranze</h2>
-      <label>Gusti preferiti<input name="gusti" placeholder="Es. vaniglia, cioccolato, frutti di bosco"></label>
-      <label>Allergie / intolleranze<input name="intolleranze" placeholder="Es. latte, soia, glutine"></label>
+      <fieldset><legend>Gusti preferiti (tocca quelli che ti piacciono)</legend><div class="chips">
+        <label class="chip"><input type="checkbox" name="gustiChip" value="vaniglia">Vaniglia</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="cioccolato">Cioccolato</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="fragola">Fragola</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="frutti di bosco">Frutti di bosco</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="caffè">Caffè</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="banana">Banana</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="limone">Limone</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="pesca">Pesca</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="lampone">Lampone</label>
+        <label class="chip"><input type="checkbox" name="gustiChip" value="mango">Mango</label>
+      </div></fieldset>
+      <fieldset><legend>Allergie / intolleranze (tocca se presenti)</legend><div class="chips">
+        <label class="chip"><input type="checkbox" name="intolleranzeChip" value="latte">Latte / lattosio</label>
+        <label class="chip"><input type="checkbox" name="intolleranzeChip" value="soia">Soia</label>
+        <label class="chip"><input type="checkbox" name="intolleranzeChip" value="glutine">Glutine</label>
+        <label class="chip"><input type="checkbox" name="intolleranzeChip" value="uova">Uova</label>
+        <label class="chip"><input type="checkbox" name="intolleranzeChip" value="frutta secca">Frutta secca</label>
+        <label class="chip"><input type="checkbox" name="intolleranzeChip" value="nessuna">Nessuna</label>
+      </div></fieldset>
+      <label>Altre intolleranze o gusti (facoltativo)<input name="intolleranzeAltro" placeholder="Es. pesce, sedano…"></label>
       <fieldset><legend>Situazioni da segnalare</legend>
         <label class="check"><input type="checkbox" name="gravidanza"> Gravidanza o allattamento</label>
         <label class="check"><input type="checkbox" name="farmaci"> Prendo farmaci</label>

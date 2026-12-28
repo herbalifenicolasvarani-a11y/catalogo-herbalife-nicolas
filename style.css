@@ -19,3 +19,14 @@ nav .navbtn{text-align:left;line-height:1.15}nav .navbtn small{display:block;fon
 .stat{background:#f4f9f4;border:1px solid #dbe7db;border-radius:10px;padding:9px}.stat small,.stat span{display:block;color:#5b6b5e}.stat strong{font-size:1.12rem}
 .ricetta{border:1px solid #dbe7db;border-radius:12px;padding:10px 12px;margin:8px 0}.ricetta h4{margin:.1em 0}
 @media(max-width:640px){header{align-items:flex-start;flex-direction:column}nav{width:100%}nav .navbtn{flex:1}}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{margin:0;font-weight:600}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span,.chip{border:1px solid #9db8a2;border-radius:999px;padding:8px 13px;background:#fff;cursor:pointer}
+.chip:has(input:checked){background:#1d7a3a;color:#fff;border-color:#1d7a3a}
+fieldset{border:1px solid #dbe7db;border-radius:12px;margin:12px 0;padding:10px 14px}
+legend{font-weight:700;padding:0 6px}
+.prodotto-consigliato{border:1px solid #b9d8bf;background:#f4f9f4;border-radius:14px;padding:12px 14px;margin:10px 0}
+.prodotto-consigliato h4{margin:.1em 0 .4em}
+#riepilogo h3{border-top:2px solid #dbe7db;padding-top:12px;margin-top:18px}

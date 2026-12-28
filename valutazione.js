@@ -1,12 +1,47 @@
 // Calcoli e payload della valutazione pubblica.
 // Stime trasparenti di benessere generale: non diagnosi, non terapia, niente claim.
+// Prodotti consigliati: nome generico + parole chiave per trovare nome/codice
+// nel catalogo pubblico (nome/codice/categorie, mai prezzi). Uso solo da etichetta.
 export const PROPOSTE={
-  'controllo-peso':[['Formula 1','1 pasto sostitutivo al giorno, solo secondo etichetta'],['Infuso a base di erbe','secondo etichetta'],['Aloe','secondo etichetta']],
-  'massa-muscolare':[['Formula 1','secondo etichetta'],['Proteine personalizzate / PDM','per aumentare le proteine dei pasti, secondo etichetta'],['Rebuild Strength / CR7','dopo allenamento, secondo etichetta']],
-  'energia-sport':[['CR7 Drive','durante attività, secondo etichetta'],['Hydrate','per l’idratazione, secondo etichetta'],['LiftOff','secondo etichetta']],
-  'regolarita-intestinale':[['Aloe','secondo etichetta'],['Fibre / Active Fiber','secondo etichetta'],['Formula 1','colazione equilibrata, secondo etichetta']],
-  'nutrizione':[['Formula 1','colazione equilibrata, secondo etichetta'],['Formula 2 vitamine/minerali','secondo etichetta'],['Aloe','secondo etichetta']]
+  'controllo-peso':[
+    {prodotto:'Formula 1',cerca:['formula 1'],uso:'1 pasto sostitutivo al giorno, solo secondo etichetta'},
+    {prodotto:'Infuso a base di erbe',cerca:['infuso'],uso:'secondo etichetta, senza zuccheri aggiunti'},
+    {prodotto:'Aloe',cerca:['aloe mango','aloe naturale','aloemax'],uso:'secondo etichetta'}],
+  'massa-muscolare':[
+    {prodotto:'Formula 1',cerca:['formula 1'],uso:'secondo etichetta, a colazione o spuntino'},
+    {prodotto:'Proteine personalizzate / PDM',cerca:['pdm','protein drink mix','proteine personalizzate'],uso:'per aumentare le proteine dei pasti, secondo etichetta'},
+    {prodotto:'Rebuild Strength',cerca:['rebuild strength'],uso:'dopo allenamento, secondo etichetta'}],
+  'energia-sport':[
+    {prodotto:'CR7 Drive',cerca:['cr7 drive'],uso:'durante attività, secondo etichetta'},
+    {prodotto:'Hydrate',cerca:['hydrate'],uso:'per l’idratazione, secondo etichetta'},
+    {prodotto:'LiftOff',cerca:['liftoff'],uso:'secondo etichetta, attenzione alla caffeina se presente'}],
+  'regolarita-intestinale':[
+    {prodotto:'Aloe',cerca:['aloe mango','aloe naturale','aloemax'],uso:'secondo etichetta'},
+    {prodotto:'Bevanda multi fibre',cerca:['multi fibre','concentrata di fibre'],uso:'secondo etichetta, con acqua a sufficienza'},
+    {prodotto:'Formula 1',cerca:['formula 1'],uso:'colazione equilibrata, secondo etichetta'}],
+  'nutrizione':[
+    {prodotto:'Formula 1',cerca:['formula 1'],uso:'colazione equilibrata, secondo etichetta'},
+    {prodotto:'Formula 2 vitamine/minerali',cerca:['formula 2'],uso:'secondo etichetta'},
+    {prodotto:'Aloe',cerca:['aloe mango','aloe naturale','aloemax'],uso:'secondo etichetta'}]
 };
+function durataDaNome(nome){
+  const m=String(nome||'').match(/(\d+)\s*(bustine|compresse|porzioni)/i);
+  return m?`circa ${m[1]} ${m[2].toLowerCase()} (1 al giorno = circa ${m[1]} giorni, secondo etichetta)`:'secondo porzioni e modalità in etichetta';
+}
+function scegliProdotto(item,d,catalogo){
+  const gusti=(d.gusti||'').toLowerCase();
+  let candidati=(catalogo||[]).filter(p=>item.cerca.some(k=>p.name.toLowerCase().includes(k)));
+  if(item.prodotto==='Formula 2 vitamine/minerali')
+    candidati=candidati.filter(p=>d.sesso==='Donna'?/donna/i.test(p.name):d.sesso==='Uomo'?/uomo/i.test(p.name):true);
+  if(!candidati.length)return {...item,codice:null,nomeCatalogo:null,durata:'secondo etichetta'};
+  const punti=p=>{let n=0;const nome=p.name.toLowerCase();
+    for(const g of gusti.split(/[,;]/).map(x=>x.trim()).filter(Boolean))if(nome.includes(g))n+=3;
+    if(/550 g|51g|473 ml|20 bustine|10 compresse/.test(nome))n+=1;
+    if(/kit|borraccia|cucchiaio|detergente|bagnoschiuma|balsamo|shampoo|gel/.test(nome))n-=5;
+    return n;};
+  const scelto=[...candidati].sort((a,b)=>punti(b)-punti(a))[0];
+  return {prodotto:item.prodotto,codice:scelto.code,nomeCatalogo:scelto.name,uso:item.uso,durata:durataDaNome(scelto.name)};
+}
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return Number.isFinite(n)&&n>0?n:null;};
 const r1=v=>v==null?null:Math.round(v*10)/10;
 const r2=v=>v==null?null:Math.round(v*100)/100;
@@ -64,7 +99,7 @@ function allenamento(d,medico){
     recupero:'Sonno obiettivo generale 7-9 ore, giorni di recupero, idratazione regolare e progressione graduale. Dolore persistente o sintomi: professionista sanitario.'};
 }
 
-export function calcolaRiepilogo(d){
+export function calcolaRiepilogo(d,catalogoPubblico=[]){
   const peso=num(d.peso), altezza=num(d.altezza), eta=num(d.eta), vita=num(d.vita), fianchi=num(d.fianchi);
   const bmi=peso&&altezza?peso/((altezza/100)**2):null;
   const bmiFascia=bmi==null?null:bmi<18.5?'sotto 18,5':bmi<25?'18,5-24,9':bmi<30?'25-29,9':'30 o più';
@@ -88,7 +123,7 @@ export function calcolaRiepilogo(d){
   const carboidratiPct=kcal&&carboidrati!=null?carboidrati*4/kcal*100:null;
   const acqua=peso?peso*0.030*(d.attivita==='intensa'?1.15:d.attivita==='media'?1.08:1):null;
   const medico=!!(d.gravidanza||d.farmaci||d.sintomi||d.disturbiAlimentari||d.minore);
-  let proposta=medico?[]:(PROPOSTE[d.obiettivo]||PROPOSTE.nutrizione).map(x=>({prodotto:x[0],uso:x[1]}));
+  let proposta=medico?[]:(PROPOSTE[d.obiettivo]||PROPOSTE.nutrizione).map(x=>scegliProdotto(x,d,catalogoPubblico));
   if(/latte|lattosio/i.test(d.intolleranze||''))proposta=proposta.filter(p=>!/formula 1|barrette|pdm/i.test(p.prodotto));
   return {
     bmi:r1(bmi),bmiFascia,
@@ -98,7 +133,7 @@ export function calcolaRiepilogo(d){
     fattoreAttivita:fattore,proteineG:round(proteine),proteinePerKg,proteinePct:round(proteinePct),
     carboidratiG:round(carboidrati),carboidratiPct:round(carboidratiPct),
     grassiG:round(grassi),grassiPct,fibreG:kcal?round(kcal*14/1000):null,
-    acquaL:r1(acqua),acquaDichiarataL:num(d.acqua),sonnoOre:num(d.sonno),
+    acquaL:r1(acqua),acquaDichiarataL:num(d.acqua)||(num(d.acquaBicchieri)?r1(num(d.acquaBicchieri)*0.25):null),acquaBicchieri:num(d.acquaBicchieri),sonnoOre:num(d.sonno),stress:d.stress||'',pastiGiorno:d.pastiGiorno||'',allenamentiSettimana:d.allenamentiSettimana||'',pesoDesiderato:num(d.pesoDesiderato),periodoComodo:d.periodoComodo||'',
     piattoPratico:'1/2 piatto verdure, 1/4 proteine (circa un palmo), 1/4 carboidrati (circa un pugno), grassi circa un pollice di olio o equivalente.',
     ricette:ricette(d,medico),giornataTipo:giornataTipo(d,proposta,medico),
     allenamento:allenamento(d,medico),
@@ -120,7 +155,7 @@ export function payloadValutazione(d,r,creataIl){
     dati:{
       sesso:d.sesso||'',eta:num(d.eta),peso:num(d.peso),altezza:num(d.altezza),
       vita:num(d.vita),fianchi:num(d.fianchi),torace:num(d.torace),coscia:num(d.coscia),
-      attivita:d.attivita||'',acqua:num(d.acqua),colazione:d.colazione||'',sonno:num(d.sonno),
+      attivita:d.attivita||'',acqua:num(d.acqua)||(num(d.acquaBicchieri)?r1(num(d.acquaBicchieri)*0.25):null),acquaBicchieri:num(d.acquaBicchieri),colazione:d.colazione||'',pastiGiorno:d.pastiGiorno||'',sonno:num(d.sonno),stress:d.stress||'',allenamentiSettimana:d.allenamentiSettimana||'',pesoDesiderato:num(d.pesoDesiderato),periodoComodo:d.periodoComodo||'',
       noteObiettivo:d.noteObiettivo||'',
       gravidanza:!!d.gravidanza,farmaci:!!d.farmaci,sintomi:!!d.sintomi,
       disturbiAlimentari:!!d.disturbiAlimentari,minore:!!d.minore

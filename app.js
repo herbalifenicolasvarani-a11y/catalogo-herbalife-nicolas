@@ -4,7 +4,8 @@ const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'cu
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg=window.FIREBASE_CONFIG||{};
 const firebaseConfigured=!!cfg.apiKey&&!String(cfg.apiKey).includes('INCOLLA')&&!String(cfg.projectId||'').includes('INCOLLA');
-let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50;
+let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50, catalogoPubblico=[];
+fetch('data/prodotti-pubblici.json').then(r=>r.ok?r.json():[]).then(d=>catalogoPubblico=Array.isArray(d)?d:[]).catch(()=>{});
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 function showView(view){
@@ -56,37 +57,45 @@ Obiettivo: ${d.obiettivo}
    `Macro indicativi: proteine ${r.proteineG??'-'} g (${r.proteinePct??'-'}%), carboidrati ${r.carboidratiG??'-'} g (${r.carboidratiPct??'-'}%), grassi ${r.grassiG??'-'} g (${r.grassiPct}%), fibre ${r.fibreG??'-'} g, acqua ${r.acquaL??'-'} L
 `+
    (r.medico?'PRIMA IL MEDICO: situazione segnalata, nessuna proposta automatica.\n':
-     'Proposta senza prezzi: '+r.proposta.map(p=>p.prodotto).join(', ')+'\nRicette: '+r.ricette.map(x=>x.nome).join('; ')+'\n');
+     'Prodotti consigliati senza prezzi: '+r.proposta.map(p=>p.nomeCatalogo?p.nomeCatalogo+' ('+p.codice+')':p.prodotto).join(', ')+'\nRicette: '+r.ricette.map(x=>x.nome).join('; ')+'\n');
 }
 $('#formValutazione').addEventListener('submit',async e=>{
   e.preventDefault();
   const fd=new FormData(e.target), d={};
-  for(const [k,v] of fd.entries()) d[k]=v;
+  for(const [k,v] of fd.entries()) if(!k.endsWith('Chip')) d[k]=v;
+  d.gusti=fd.getAll('gustiChip').join(', ');
+  d.intolleranze=[...fd.getAll('intolleranzeChip').filter(x=>x!=='nessuna'),d.intolleranzeAltro].filter(Boolean).join(', ');
   ['consenso','gravidanza','farmaci','sintomi','disturbiAlimentari','minore'].forEach(k=>d[k]=fd.has(k));
-  const r=calcolaRiepilogo(d);
+  const r=calcolaRiepilogo(d,catalogoPubblico);
   const box=$('#riepilogo'); box.classList.remove('hidden');
   const stat=(label,val,sub='')=>`<div class="stat"><small>${label}</small><strong>${val??'—'}</strong>${sub?`<span>${sub}</span>`:''}</div>`;
-  box.innerHTML=`<h2>Il tuo riepilogo benessere stimato</h2>
-    <p class="notice">Valori <strong>stimati e indicativi</strong> di benessere generale, non una diagnosi HGO o medica e senza promesse di risultato.</p>
-    <div class="stats">
+  const cardProdotto=x=>`<article class="prodotto-consigliato"><h4>${esc(x.nomeCatalogo||x.prodotto)} ${x.codice?`<span class="codice">${esc(x.codice)}</span>`:''}</h4>
+    <p><strong>Come usarlo:</strong> ${esc(x.uso)}.</p><p><strong>Durata indicativa:</strong> ${esc(x.durata||'secondo etichetta')}.</p>
+    <p class="muted">Controlla sempre allergeni e modalità in etichetta. Prezzi e scelta finale li vedete insieme con Nicolas.</p></article>`;
+  box.innerHTML=`<h2>Il tuo report benessere stimato</h2>
+    <p class="notice">Valori <strong>stimati e indicativi</strong> di benessere generale, non una diagnosi medica e senza promesse di risultato.</p>
+    <h3>1. I tuoi numeri</h3><div class="stats">
       ${stat('BMI stimato',r.bmi,r.bmiFascia?'fascia '+r.bmiFascia:'')}
       ${stat('Vita/fianchi',r.vitaFianchi)}${stat('Vita/altezza',r.vitaAltezza)}
+      ${stat('Acqua indicativa',r.acquaL&&r.acquaL+' L',r.acquaDichiarataL?'ora circa '+r.acquaDichiarataL+' L':'')}
+      ${stat('Sonno dichiarato',r.sonnoOre&&r.sonnoOre+' h',r.stress?'stress '+r.stress:'')}
+    </div>
+    <h3>2. Calorie e macro indicativi</h3><div class="stats">
       ${stat('Metabolismo basale',r.metabolismoBasaleKcal&&r.metabolismoBasaleKcal+' kcal')}
       ${stat('Fabbisogno stimato',r.fabbisognoKcal&&r.fabbisognoKcal+' kcal','fattore attività '+r.fattoreAttivita)}
       ${stat('Energia obiettivo',r.kcalObiettivo&&r.kcalObiettivo+' kcal')}
       ${stat('Proteine',r.proteineG&&r.proteineG+' g',(r.proteinePct??'—')+'% · '+r.proteinePerKg+' g/kg')}
       ${stat('Carboidrati',r.carboidratiG&&r.carboidratiG+' g',(r.carboidratiPct??'—')+'%')}
       ${stat('Grassi',r.grassiG&&r.grassiG+' g',r.grassiPct+'%')}
-      ${stat('Fibre',r.fibreG&&r.fibreG+' g')}${stat('Acqua indicativa',r.acquaL&&r.acquaL+' L')}
-    </div>
-    <p><strong>Piatto pratico:</strong> ${esc(r.piattoPratico)}</p>
-    ${r.medico?'<p class="notice"><strong>Prima il medico:</strong> per la situazione segnalata non faccio proposta, ricette o piano automatico. Nicolas ti ricontatta dopo il parere medico.</p>':`
-    <h3>Proposta di partenza (senza prezzi)</h3><ul>${r.proposta.map(x=>`<li><strong>${esc(x.prodotto)}</strong> — ${esc(x.uso)}</li>`).join('')}</ul>
-    <h3>Giornata tipo indicativa</h3><ul>${r.giornataTipo.map(x=>`<li><strong>${esc(x.pasto)}:</strong> ${esc(x.idea)}</li>`).join('')}</ul>
-    <h3>3 ricette semplici secondo gusti e intolleranze</h3>
+      ${stat('Fibre',r.fibreG&&r.fibreG+' g')}
+    </div><p><strong>Piatto pratico:</strong> ${esc(r.piattoPratico)}</p>
+    ${r.medico?'<p class="notice"><strong>Prima il medico:</strong> per la situazione segnalata non faccio proposta prodotti, ricette o piano automatico. Nicolas ti ricontatta dopo il parere medico.</p>':`
+    <h3>3. Prodotti consigliati da usare (senza prezzi)</h3>${r.proposta.map(cardProdotto).join('')}
+    <h3>4. Giornata tipo indicativa</h3><ul>${r.giornataTipo.map(x=>`<li><strong>${esc(x.pasto)}:</strong> ${esc(x.idea)}</li>`).join('')}</ul>
+    <h3>5. Ricette semplici secondo gusti e intolleranze</h3>
     ${r.ricette.map(x=>`<article class="ricetta"><h4>${esc(x.nome)}</h4><p><strong>Ingredienti:</strong> ${esc(x.ingredienti)}</p><p>${esc(x.preparazione)}</p></article>`).join('')}
-    <h3>Allenamento e recupero</h3><p>${esc(r.allenamento.settimana)}</p><p>${esc(r.allenamento.recupero)}</p>`}
-    <h3>Prossimi passi</h3><ol>${r.prossimiPassi.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+    <h3>6. Allenamento e recupero</h3><p>${esc(r.allenamento.settimana)}</p><p>${esc(r.allenamento.recupero)}</p>`}
+    <h3>7. Prossimi passi con Nicolas</h3><ol>${r.prossimiPassi.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
     <details><summary>Come sono calcolati i numeri</summary><p>${esc(r.formule)}</p></details>
     <p class="muted">${esc(r.nota)}</p><div id="invioBox"></div>`;
   const invio=$('#invioBox'), esito=$('#esitoValutazione');
@@ -207,13 +216,36 @@ function renderClients(){
     if(fb&&user&&String(c.id).length>8)await fb.deleteDoc(fb.doc(fb.db,'clienti',String(c.id)));
     clients=clients.filter(x=>x!==c);saveLocal();renderClients();renderProducts();});
 }
+function testoRicontatto(v){
+  const r=v.riepilogo||{}, prodotti=(v.proposta||r.proposta||[]).map(p=>p.nomeCatalogo?p.nomeCatalogo+' ('+p.codice+')':p.prodotto).join(', ');
+  return `Ciao ${v.nome||''}, sono Nicolas Varani. Ho ricevuto la tua valutazione benessere. `+
+   (r.medico?'Per la situazione segnalata senti prima il medico, poi ci sentiamo senza fretta.'
+   :`I tuoi numeri indicativi: BMI ${r.bmi??'-'}, energia obiettivo circa ${r.kcalObiettivo??'-'} kcal, proteine circa ${r.proteineG??'-'} g, acqua circa ${r.acquaL??'-'} L. `+
+    `Prodotti di partenza da vedere insieme, senza impegno: ${prodotti||'-'}. Verifichiamo gusti, intolleranze ed etichette prima di qualsiasi scelta. Quando ti va una breve chiamata?`);
+}
 function renderValutazioni(){
-  $('#valutazioniRicevute').innerHTML=valutazioni.map(v=>`<article class="valutazione">
+  $('#valutazioniRicevute').innerHTML=valutazioni.map((v,i)=>{
+    const r=v.riepilogo||{}, d=v.dati||{};
+    const prodotti=(v.proposta||r.proposta||[]).map(p=>`<li><strong>${esc(p.nomeCatalogo||p.prodotto)}</strong> ${p.codice?`<span class="codice">${esc(p.codice)}</span>`:''} — ${esc(p.uso||'')} · ${esc(p.durata||'')}</li>`).join('');
+    return `<article class="valutazione">
     <h3>${esc(v.nome)}</h3><p>${esc(v.contatto||[v.email,v.telefono].filter(Boolean).join(' | '))} · Obiettivo: ${esc(v.obiettivo)}</p>
-    <p>Peso ${esc(v.dati?.peso??v.peso??'—')} kg · Altezza ${esc(v.dati?.altezza??v.altezza??'—')} cm · BMI ${v.riepilogo?.bmi??'—'} · Fabbisogno ${v.riepilogo?.fabbisognoKcal??'—'} kcal · Obiettivo ${v.riepilogo?.kcalObiettivo??'—'} kcal · Proteine ${v.riepilogo?.proteineG??'—'} g · Carboidrati ${v.riepilogo?.carboidratiG??'—'} g · Grassi ${v.riepilogo?.grassiG??'—'} g · Acqua ${v.riepilogo?.acquaL??'—'} L</p>
-    <p>${v.riepilogo?.medico?'<strong>Prima il medico.</strong>':'Proposta: '+esc((v.proposta||v.riepilogo?.proposta||[]).map(p=>p.prodotto).join(', '))}</p>
-    <p class="muted">Intolleranze: ${esc(v.intolleranze||'—')} · Gusti: ${esc(v.gusti||'—')}</p></article>`).join('')
+    <p>BMI ${r.bmi??'—'} · Energia obiettivo ${r.kcalObiettivo??'—'} kcal · Proteine ${r.proteineG??'—'} g · Acqua ${r.acquaL??'—'} L</p>
+    <p>${r.medico?'<strong>Prima il medico.</strong>':'Prodotti: '+esc((v.proposta||r.proposta||[]).map(p=>p.nomeCatalogo||p.prodotto).join(', '))}</p>
+    <details><summary>Dettaglio completo per ricontatto</summary>
+      <p>Età ${esc(d.eta??'—')} · Peso ${esc(d.peso??v.peso??'—')} kg · Altezza ${esc(d.altezza??v.altezza??'—')} cm · Vita ${esc(d.vita??'—')} · Fianchi ${esc(d.fianchi??'—')} · Peso comodo ${esc(d.pesoDesiderato??'—')} kg (${esc(d.periodoComodo||'—')})</p>
+      <p>Colazione: ${esc(d.colazione||'—')} · Pasti: ${esc(d.pastiGiorno||'—')} · Acqua circa ${esc(d.acqua??'—')} L · Attività ${esc(d.attivita||'—')} · Allenamenti ${esc(d.allenamentiSettimana||'—')} · Sonno ${esc(d.sonno??'—')} h · Stress ${esc(d.stress||'—')}</p>
+      <p>Macro: proteine ${r.proteineG??'—'} g (${r.proteinePct??'—'}%), carboidrati ${r.carboidratiG??'—'} g (${r.carboidratiPct??'—'}%), grassi ${r.grassiG??'—'} g (${r.grassiPct??'—'}%), fibre ${r.fibreG??'—'} g · Fabbisogno ${r.fabbisognoKcal??'—'} kcal</p>
+      <p>Gusti: ${esc(v.gusti||'—')} · Intolleranze: ${esc(v.intolleranze||'—')}</p>
+      ${prodotti?`<ul>${prodotti}</ul>`:''}
+      ${(r.giornataTipo||[]).length?`<p><strong>Giornata tipo:</strong> ${r.giornataTipo.map(x=>esc(x.pasto)+': '+esc(x.idea)).join(' · ')}</p>`:''}
+      ${(r.ricette||[]).length?`<p><strong>Ricette:</strong> ${r.ricette.map(x=>esc(x.nome)).join('; ')}</p>`:''}
+      <div class="row"><button data-copy-ricontatto="${i}">Copia testo WhatsApp ricontatto</button><span class="muted" id="copiaEsito${i}"></span></div>
+    </details></article>`}).join('')
     ||'<p>Nessuna valutazione ricevuta in archivio.</p>';
+  $$('[data-copy-ricontatto]').forEach(b=>b.onclick=async()=>{
+    await navigator.clipboard.writeText(testoRicontatto(valutazioni[Number(b.dataset.copyRicontatto)]));
+    const e=$('#copiaEsito'+b.dataset.copyRicontatto); if(e)e.textContent='Testo copiato.';
+  });
 }
 function renderShare(){
   const link=location.origin+location.pathname+'#valutazione';
