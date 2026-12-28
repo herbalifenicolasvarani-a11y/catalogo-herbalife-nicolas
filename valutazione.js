@@ -165,3 +165,60 @@ export function payloadValutazione(d,r,creataIl){
   };
 }
 export const CHIAVI_PAYLOAD=['nome','contatto','consenso','dati','obiettivo','gusti','intolleranze','riepilogo','proposta','creataIl','fonte'];
+
+// ---------- Scheda cliente da valutazione ricevuta (area privata) ----------
+const OBIETTIVI_LABEL={'controllo-peso':'Controllo del peso','massa-muscolare':'Massa muscolare',
+  'energia-sport':'Energia e sport','regolarita-intestinale':'Regolarità intestinale','nutrizione':'Nutrizione quotidiana'};
+const normTesto=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+function dataValutazione(v){
+  const x=v?.creataIl;
+  if(!x)return '';
+  if(typeof x==='string')return x;
+  if(x instanceof Date)return x.toISOString();
+  if(typeof x.toDate==='function')return x.toDate().toISOString();
+  if(typeof x.seconds==='number')return new Date(x.seconds*1000).toISOString();
+  return '';
+}
+export function schedaClienteDaValutazione(v,catalogo=[],opzioni={}){
+  const contatto=String(v?.contatto||[v?.email,v?.telefono].filter(Boolean).join(' | ')||'').trim();
+  const obiettivo=OBIETTIVI_LABEL[v?.obiettivo]||String(v?.obiettivo||'').trim();
+  const data=dataValutazione(v);
+  const codiciCatalogo=new Set((catalogo||[]).map(p=>String(p.code||'').trim().toUpperCase()).filter(Boolean));
+  const items=[],mancanti=[],visti=new Set();
+  for(const p of (v?.proposta||v?.riepilogo?.proposta||[])){
+    const codice=String(p.codice||'').trim().toUpperCase();
+    const nome=p.nomeCatalogo||p.prodotto||codice||'Prodotto senza codice';
+    if(!codice||!codiciCatalogo.has(codice)){ mancanti.push({codice:codice||'—',nome}); continue; }
+    if(visti.has(codice))continue;
+    visti.add(codice);
+    items.push({code:codice,qty:1,included:true});
+  }
+  const sconto=Math.min(100,Math.max(0,Number(opzioni.scontoPct||0)||0));
+  const cliente={
+    name:String(v?.nome||'Cliente da valutazione').trim()||'Cliente da valutazione',
+    obiettivo,contatto,
+    note:['Da valutazione benessere',data?'del '+data.slice(0,10):'',contatto?'Contatto: '+contatto:''].filter(Boolean).join(' · '),
+    origine:{tipo:'valutazione',valutazioneId:String(v?.id||''),data,contatto},
+    scontoPct:sconto,modo:opzioni.modo==='A'?'A':'B',items
+  };
+  return {cliente,mancanti};
+}
+export function trovaClienteDuplicato(clienti,cliente){
+  const nome=normTesto(cliente?.name),contatto=normTesto(cliente?.contatto);
+  if(!nome)return null;
+  return (clienti||[]).find(c=>normTesto(c.name)===nome&&
+    (!contatto||!normTesto(c.contatto)||normTesto(c.contatto)===contatto))||null;
+}
+export function aggiornaSchedaConValutazione(esistente,nuova){
+  const items=[...(esistente.items||[])].map(it=>({...it}));
+  let aggiunti=0,giaPresenti=0;
+  for(const it of (nuova.items||[])){
+    const trovato=items.find(x=>String(x.code).toUpperCase()===String(it.code).toUpperCase());
+    if(trovato){ trovato.qty=Math.max(1,Number(trovato.qty||0)); trovato.included=true; giaPresenti++; }
+    else { items.push({...it}); aggiunti++; }
+  }
+  return {cliente:{...esistente,obiettivo:nuova.obiettivo||esistente.obiettivo,
+    contatto:nuova.contatto||esistente.contatto||'',note:nuova.note||esistente.note||'',
+    origine:nuova.origine||esistente.origine,scontoPct:nuova.scontoPct,modo:nuova.modo,items},
+    aggiunti,giaPresenti};
+}

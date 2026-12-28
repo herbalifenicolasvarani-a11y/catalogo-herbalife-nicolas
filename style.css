@@ -34,3 +34,5 @@ legend{font-weight:700;padding:0 6px}
 .view{display:none}.view.active{display:block}
 
 .cliente-selettore{display:block;font-weight:600;margin:14px 0 4px}.cliente-selettore select{display:block;width:100%;margin-top:6px;padding:11px;font-size:1rem}
+
+.crea-scheda{border-top:1px solid #dbe7db;margin-top:12px;padding-top:6px}.crea-scheda label{margin:6px 0}

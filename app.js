@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione} from './valutazione.js';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -220,6 +220,9 @@ function renderClients(){
     </label>
     <article class="cliente"><h3>${esc(c.name)}</h3>
       <p class="muted">Obiettivo: ${esc(c.obiettivo||'—')} · Sconto ${c.scontoPct}% · Modo ${c.modo} (${c.modo==='A'?'da listino My':'da prezzo Go'})</p>
+      ${c.contatto?`<p class="muted">Contatto: ${esc(c.contatto)}</p>`:''}
+      ${c.origine?.tipo==='valutazione'?`<p class="muted">Origine: valutazione benessere${c.origine.data?' del '+esc(String(c.origine.data).slice(0,10)):''}</p>`:''}
+      ${c.note&&!c.contatto?`<p class="muted">${esc(c.note)}</p>`:''}
       <div class="row"><label>Sconto %<input type="number" min="0" max="100" step="0.1" value="${c.scontoPct}" data-sconto="${c.id}" style="width:90px"></label>
       <label>Modo<select data-modo="${c.id}"><option value="A" ${c.modo==='A'?'selected':''}>A listino My</option><option value="B" ${c.modo==='B'?'selected':''}>B prezzo Go</option></select></label>
       <button data-del-client="${c.id}">Elimina scheda</button></div>
@@ -261,8 +264,49 @@ function renderValutazioni(){
       ${(r.giornataTipo||[]).length?`<p><strong>Giornata tipo:</strong> ${r.giornataTipo.map(x=>esc(x.pasto)+': '+esc(x.idea)).join(' · ')}</p>`:''}
       ${(r.ricette||[]).length?`<p><strong>Ricette:</strong> ${r.ricette.map(x=>esc(x.nome)).join('; ')}</p>`:''}
       <div class="row"><button data-copy-ricontatto="${i}">Copia testo WhatsApp ricontatto</button><span class="muted" id="copiaEsito${i}"></span></div>
+      ${r.medico?'<p class="notice">Scheda cliente non creata automaticamente: prima il medico, nessuna proposta prodotti.</p>':`
+      <div class="crea-scheda">
+        <div class="row">
+          <label>Sconto personale %<input type="number" min="0" max="100" step="0.1" value="0" id="scontoValutazione${i}" style="width:90px"></label>
+          <label>Modo<select id="modoValutazione${i}"><option value="B" selected>B: da prezzo GoHerbalife</option><option value="A">A: da listino MyHerbalife</option></select></label>
+        </div>
+        <button class="primary" data-crea-scheda="${i}">Aggiungi scheda cliente dai prodotti consigliati</button>
+        <p class="muted" id="schedaEsito${i}" role="status"></p>
+      </div>`}
     </details></article>`}).join('')
     ||'<p>Nessuna valutazione ricevuta in archivio.</p>';
+  $$('[data-crea-scheda]').forEach(b=>b.onclick=async()=>{
+    const i=Number(b.dataset.creaScheda),v=valutazioni[i],esito=$('#schedaEsito'+i);
+    const opzioni={scontoPct:Number($('#scontoValutazione'+i)?.value||0),modo:$('#modoValutazione'+i)?.value||'B'};
+    const {cliente:nuova,mancanti}=schedaClienteDaValutazione(v,products,opzioni);
+    const avvisoMancanti=mancanti.length?' Saltati perché non nel catalogo privato: '+mancanti.map(x=>x.nome+' ('+x.codice+')').join(', ')+'.':'';
+    if(!nuova.items.length){ if(esito)esito.textContent='Nessun prodotto consigliato trovato nel catalogo privato: scheda non creata.'+avvisoMancanti; return; }
+    b.disabled=true;
+    try{
+      const esistente=trovaClienteDuplicato(clients,nuova);
+      let scheda,msg;
+      if(esistente){
+        if(!confirm('Esiste già una scheda per '+esistente.name+'. Aggiorno quella scheda con i prodotti consigliati, senza duplicarla?')){
+          if(esito)esito.textContent='Operazione annullata: scheda esistente non modificata.'; return;
+        }
+        const agg=aggiornaSchedaConValutazione(esistente,nuova);
+        Object.assign(esistente,agg.cliente); scheda=esistente;
+        msg='Scheda cliente aggiornata: '+agg.aggiunti+' prodotti aggiunti, '+agg.giaPresenti+' già presenti.';
+      }else{
+        scheda={id:Date.now(),...nuova}; clients.push(scheda);
+        msg='Scheda cliente creata con '+nuova.items.length+' prodotti consigliati.';
+      }
+      await persistClient(scheda);
+      selectedClientId=String(scheda.id);
+      renderClients(); renderProducts();
+      const esitoScheda=$('#esitoSchedaCliente');
+      if(esitoScheda){esitoScheda.textContent=msg+avvisoMancanti;esitoScheda.classList.remove('hidden');}
+      if(esito)esito.textContent=msg+avvisoMancanti;
+      document.querySelector('#clienti')?.scrollIntoView({behavior:'smooth',block:'start'});
+    }catch(err){
+      if(esito)esito.textContent='Salvataggio non riuscito: controlla accesso e connessione, poi riprova.';
+    }finally{ b.disabled=false; }
+  });
   $$('[data-copy-ricontatto]').forEach(b=>b.onclick=async()=>{
     await navigator.clipboard.writeText(testoRicontatto(valutazioni[Number(b.dataset.copyRicontatto)]));
     const e=$('#copiaEsito'+b.dataset.copyRicontatto); if(e)e.textContent='Testo copiato.';
