@@ -1,0 +1,132 @@
+// Calcoli e payload della valutazione pubblica.
+// Stime trasparenti di benessere generale: non diagnosi, non terapia, niente claim.
+export const PROPOSTE={
+  'controllo-peso':[['Formula 1','1 pasto sostitutivo al giorno, solo secondo etichetta'],['Infuso a base di erbe','secondo etichetta'],['Aloe','secondo etichetta']],
+  'massa-muscolare':[['Formula 1','secondo etichetta'],['Proteine personalizzate / PDM','per aumentare le proteine dei pasti, secondo etichetta'],['Rebuild Strength / CR7','dopo allenamento, secondo etichetta']],
+  'energia-sport':[['CR7 Drive','durante attività, secondo etichetta'],['Hydrate','per l’idratazione, secondo etichetta'],['LiftOff','secondo etichetta']],
+  'regolarita-intestinale':[['Aloe','secondo etichetta'],['Fibre / Active Fiber','secondo etichetta'],['Formula 1','colazione equilibrata, secondo etichetta']],
+  'nutrizione':[['Formula 1','colazione equilibrata, secondo etichetta'],['Formula 2 vitamine/minerali','secondo etichetta'],['Aloe','secondo etichetta']]
+};
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return Number.isFinite(n)&&n>0?n:null;};
+const r1=v=>v==null?null:Math.round(v*10)/10;
+const r2=v=>v==null?null:Math.round(v*100)/100;
+const round=v=>v==null?null:Math.round(v);
+
+function ricette(d,medico){
+  if(medico)return [];
+  const gusti=(d.gusti||'').toLowerCase(), intol=(d.intolleranze||'').toLowerCase();
+  const noLatte=/latte|lattosio/.test(intol), noGlutine=/glutine|celiach/.test(intol),
+        noSoia=/soia/.test(intol), noUova=/uov/.test(intol), noFruttaSecca=/frutta secca|noci|mandorl|nocciol/.test(intol);
+  const gusto=/cioccolat|cacao/.test(gusti)?'cioccolato e cacao amaro in polvere'
+    :/frutti di bosco|fragol|mirtill/.test(gusti)?'frutti di bosco'
+    :/caff/.test(gusti)?'caffè (se tollerato)'
+    :/vaniglia/.test(gusti)?'vaniglia':'frutta di stagione';
+  const baseColazione=noLatte
+    ?`Frullato con acqua${noSoia?'':' o bevanda vegetale senza latte'}, ${gusto}, avena${noGlutine?' certificata senza glutine':''} e una fonte proteica tollerata`
+    :`Frullato con latte o yogurt greco, ${gusto} e avena${noGlutine?' certificata senza glutine':''}`;
+  const proteinaPranzo=noUova?'pollo, tacchino, pesce o legumi':'pollo, pesce, uova o legumi';
+  const condimento=noFruttaSecca?'olio extravergine d’oliva':'olio extravergine d’oliva oppure una piccola manciata di frutta secca, se tollerata';
+  return [
+    {nome:'Colazione frullata semplice',ingredienti:baseColazione+'.',
+     preparazione:'Frulla 1 minuto. Se usi un prodotto Herbalife, quantità e preparazione solo come in etichetta; controlla sempre allergeni.'},
+    {nome:'Piatto unico pranzo',ingredienti:`${proteinaPranzo}; riso, patate o pane${noGlutine?' senza glutine':''}; verdure abbondanti; ${condimento}.`,
+     preparazione:'Metà piatto verdure, un quarto proteine, un quarto carboidrati. Cuoci in modo semplice e condisci a crudo.'},
+    {nome:'Cena leggera con verdure e legumi',ingredienti:`Zuppa o insalata tiepida di legumi e verdure${noGlutine?'':' con una fetta di pane integrale'}; erbe aromatiche a piacere.`,
+     preparazione:'Cuoci legumi e verdure finché teneri, aggiungi olio a crudo. Porzione secondo fame e obiettivo, senza saltare le proteine della giornata.'}
+  ];
+}
+function giornataTipo(d,proposta,medico){
+  if(medico)return [];
+  const p=n=>proposta[n]?`${proposta[n].prodotto} (${proposta[n].uso})`:null;
+  const noLatte=/latte|lattosio/i.test(d.intolleranze||'');
+  return [
+    {pasto:'Colazione',idea:p(0)||(noLatte?'Fonte proteica tollerata + frutta + cereali tollerati':'Yogurt greco o uova + frutta + cereali')},
+    {pasto:'Spuntino',idea:'Frutta oppure una piccola fonte proteica tollerata, solo se hai fame.'},
+    {pasto:'Pranzo',idea:'Piatto pratico: 1/2 verdure, 1/4 proteine, 1/4 carboidrati, condimento misurato.'},
+    {pasto:'Spuntino / pre-post attività',idea:p(2)||'Acqua; se ti alleni, carboidrati facilmente digeribili prima e proteine dopo, secondo tolleranza.'},
+    {pasto:'Cena',idea:(p(1)?p(1)+' + ':'')+'verdure abbondanti e una fonte proteica; carboidrati secondo attività e fame.'}
+  ];
+}
+function allenamento(d,medico){
+  if(medico)return null;
+  const piani={
+    sedentario:'2-3 sedute/settimana da 20-40 minuti: camminata, mobilità e rinforzo leggero a corpo libero; aumenta gradualmente.',
+    leggera:'3 sedute/settimana: 2 di rinforzo generale e 1 aerobica moderata; 1 giorno facile tra le sedute impegnative.',
+    media:'3-4 sedute/settimana: rinforzo 2-3 volte e attività aerobica 1-2 volte, alternando giorni intensi e facili.',
+    intensa:'4-5 sedute/settimana con almeno 1-2 giorni facili o di riposo; evita di aumentare carico e durata insieme.'
+  };
+  const extra=d.obiettivo==='massa-muscolare'
+    ?' Priorità a esercizi multiarticolari, progressione graduale dei carichi e proteine distribuite nei pasti.'
+    :d.obiettivo==='controllo-peso'
+    ?' Aggiungi passi quotidiani e attività piacevole e sostenibile; il deficit deve restare moderato.'
+    :' Mantieni varietà e tecnica corretta; fermati in caso di dolore o sintomi.';
+  return {settimana:(piani[d.attivita]||piani.sedentario)+extra,
+    recupero:'Sonno obiettivo generale 7-9 ore, giorni di recupero, idratazione regolare e progressione graduale. Dolore persistente o sintomi: professionista sanitario.'};
+}
+
+export function calcolaRiepilogo(d){
+  const peso=num(d.peso), altezza=num(d.altezza), eta=num(d.eta), vita=num(d.vita), fianchi=num(d.fianchi);
+  const bmi=peso&&altezza?peso/((altezza/100)**2):null;
+  const bmiFascia=bmi==null?null:bmi<18.5?'sotto 18,5':bmi<25?'18,5-24,9':bmi<30?'25-29,9':'30 o più';
+  const fattori={sedentario:1.2,leggera:1.4,media:1.6,intensa:1.9};
+  const fattore=fattori[d.attivita]||1.2;
+  let bmr=null;
+  if(peso&&altezza&&eta){
+    const base=10*peso+6.25*altezza-5*eta;
+    bmr=d.sesso==='Uomo'?base+5:d.sesso==='Donna'?base-161:base-78;
+  }
+  const tdee=bmr?bmr*fattore:null;
+  const aggiustamenti={'controllo-peso':-0.15,'massa-muscolare':0.10,'energia-sport':0.05,'regolarita-intestinale':0,'nutrizione':0};
+  let kcal=tdee?tdee*(1+(aggiustamenti[d.obiettivo]??0)):null;
+  if(kcal&&bmr)kcal=Math.max(kcal,bmr); // niente deficit sotto il basale stimato
+  const proteinePerKg={'controllo-peso':1.6,'massa-muscolare':1.8,'energia-sport':1.6,'regolarita-intestinale':1.2,'nutrizione':1.2}[d.obiettivo]||1.2;
+  const proteine=peso?peso*proteinePerKg:null;
+  const grassiPct={'controllo-peso':30,'massa-muscolare':25,'energia-sport':20,'regolarita-intestinale':30,'nutrizione':30}[d.obiettivo]||30;
+  const grassi=kcal?kcal*grassiPct/100/9:null;
+  const carboidrati=kcal&&proteine&&grassi?Math.max(0,(kcal-proteine*4-grassi*9)/4):null;
+  const proteinePct=kcal&&proteine?proteine*4/kcal*100:null;
+  const carboidratiPct=kcal&&carboidrati!=null?carboidrati*4/kcal*100:null;
+  const acqua=peso?peso*0.030*(d.attivita==='intensa'?1.15:d.attivita==='media'?1.08:1):null;
+  const medico=!!(d.gravidanza||d.farmaci||d.sintomi||d.disturbiAlimentari||d.minore);
+  let proposta=medico?[]:(PROPOSTE[d.obiettivo]||PROPOSTE.nutrizione).map(x=>({prodotto:x[0],uso:x[1]}));
+  if(/latte|lattosio/i.test(d.intolleranze||''))proposta=proposta.filter(p=>!/formula 1|barrette|pdm/i.test(p.prodotto));
+  return {
+    bmi:r1(bmi),bmiFascia,
+    vitaFianchi:vita&&fianchi?r2(vita/fianchi):null,
+    vitaAltezza:vita&&altezza?r2(vita/altezza):null,
+    metabolismoBasaleKcal:round(bmr),fabbisognoKcal:round(tdee),kcalObiettivo:round(kcal),
+    fattoreAttivita:fattore,proteineG:round(proteine),proteinePerKg,proteinePct:round(proteinePct),
+    carboidratiG:round(carboidrati),carboidratiPct:round(carboidratiPct),
+    grassiG:round(grassi),grassiPct,fibreG:kcal?round(kcal*14/1000):null,
+    acquaL:r1(acqua),acquaDichiarataL:num(d.acqua),sonnoOre:num(d.sonno),
+    piattoPratico:'1/2 piatto verdure, 1/4 proteine (circa un palmo), 1/4 carboidrati (circa un pugno), grassi circa un pollice di olio o equivalente.',
+    ricette:ricette(d,medico),giornataTipo:giornataTipo(d,proposta,medico),
+    allenamento:allenamento(d,medico),
+    prossimiPassi:medico
+      ?['Sentire prima il medico per la situazione segnalata.','Nicolas ti ricontatta solo dopo il parere medico, senza proposta automatica.']
+      :['Nicolas verifica con te gusti, intolleranze ed etichette prima di qualsiasi prodotto.','Prova la giornata tipo per 7 giorni e annota fame, energia, sonno e digestione.','Rivaluta misure e abitudini dopo 2-4 settimane, senza inseguire variazioni rapide.'],
+    medico,proposta,
+    formule:'BMI=peso/altezza². Basale stimato Mifflin-St Jeor (uomo +5, donna −161, altro media −78); fabbisogno=basale×fattore attività dichiarato. Obiettivo: controllo peso −15% (mai sotto basale stimato), massa +10%, sport +5%, altri mantenimento. Proteine e macro sono ripartizioni indicative; fibre 14 g/1000 kcal; acqua circa 30 ml/kg, corretta per attività.',
+    nota:'Numeri stimati e indicativi di benessere generale, non diagnosi né terapia e senza promesse di risultato. Verificare allergie/intolleranze e modalità in etichetta.'
+  };
+}
+
+export function payloadValutazione(d,r,creataIl){
+  // Chiavi ESATTE consentite da firestore.rules (hasOnly): non aggiungere campi top-level.
+  return {
+    nome:String(d.nome||'').trim(),
+    contatto:[d.email,d.telefono].map(x=>String(x||'').trim()).filter(Boolean).join(' | '),
+    consenso:d.consenso===true,
+    dati:{
+      sesso:d.sesso||'',eta:num(d.eta),peso:num(d.peso),altezza:num(d.altezza),
+      vita:num(d.vita),fianchi:num(d.fianchi),torace:num(d.torace),coscia:num(d.coscia),
+      attivita:d.attivita||'',acqua:num(d.acqua),colazione:d.colazione||'',sonno:num(d.sonno),
+      noteObiettivo:d.noteObiettivo||'',
+      gravidanza:!!d.gravidanza,farmaci:!!d.farmaci,sintomi:!!d.sintomi,
+      disturbiAlimentari:!!d.disturbiAlimentari,minore:!!d.minore
+    },
+    obiettivo:d.obiettivo||'',gusti:d.gusti||'',intolleranze:d.intolleranze||'',
+    riepilogo:r,proposta:r.proposta,creataIl,fonte:'sito-github-firebase'
+  };
+}
+export const CHIAVI_PAYLOAD=['nome','contatto','consenso','dati','obiettivo','gusti','intolleranze','riepilogo','proposta','creataIl','fonte'];

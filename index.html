@@ -14,16 +14,16 @@
 <header>
   <div class="brand"><span class="logo">NV</span><div><strong>Nicolas Varani</strong><small>Consulente personale · Valutazione benessere</small></div></div>
   <nav>
-    <button data-view="valutazione" class="navbtn active">Valutazione</button>
-    <button data-view="privata" class="navbtn">Area privata</button>
+    <button data-view="valutazione" class="navbtn active" aria-selected="true">Valutazione pubblica<small>da inviare alle persone</small></button>
+    <button data-view="privata" class="navbtn" aria-selected="false">Area privata Nicolas<small>solo tu: catalogo, costi, clienti</small></button>
   </nav>
 </header>
 <main>
   <section id="view-valutazione" class="view active">
     <div class="hero card">
-      <h1>La tua valutazione benessere gratuita</h1>
+      <p class="eyebrow">Valutazione pubblica · da inviare alle persone</p><h1>La tua valutazione benessere gratuita</h1>
       <p>Compila in pochi minuti. Nicolas riceve i risultati e ti ricontatta personalmente. Supporto al benessere generale: non è una diagnosi né una terapia.</p>
-      <p class="version">Versione GitHub+Firebase v1 · 28/12/2026</p>
+      <p class="version">Versione GitHub+Firebase v2 · 28/12/2026</p>
     </div>
     <form id="formValutazione" class="card">
       <h2>1. Contatto e consenso</h2>
@@ -82,7 +82,7 @@
 
   <section id="view-privata" class="view">
     <div class="card">
-      <h1>Area privata Nicolas</h1>
+      <p class="eyebrow">Solo Nicolas · non inviare questo accesso alle persone</p><h1>Area privata Nicolas (solo tu, catalogo/costi/clienti)</h1><p>Qui vedi catalogo con costi, schede clienti e valutazioni ricevute. La valutazione pubblica è l’altra scheda, quella da mandare alle persone.</p>
       <p id="statoFirebase" class="notice"></p>
       <form id="formLogin" class="hidden">
         <label>Email<input id="loginEmail" type="email" autocomplete="username"></label>

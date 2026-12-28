@@ -1,3 +1,4 @@
+import {calcolaRiepilogo,payloadValutazione} from './valutazione.js';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6,12 +7,16 @@ const firebaseConfigured=!!cfg.apiKey&&!String(cfg.apiKey).includes('INCOLLA')&&
 let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50;
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
-$$('.navbtn').forEach(b=>b.onclick=()=>{
-  $$('.navbtn').forEach(x=>x.classList.toggle('active',x===b));
-  $$('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+b.dataset.view));
-  location.hash=b.dataset.view;
-});
-if(location.hash==='#privata') document.querySelector('[data-view="privata"]').click();
+function showView(view){
+  const v=view==='privata'?'privata':'valutazione';
+  $$('.navbtn').forEach(x=>{x.classList.toggle('active',x.dataset.view===v);x.setAttribute('aria-selected',x.dataset.view===v?'true':'false');});
+  $$('.view').forEach(x=>x.classList.toggle('active',x.id==='view-'+v));
+  if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+$$('.navbtn').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+window.addEventListener('hashchange',()=>showView(location.hash==='#privata'?'privata':'valutazione'));
+showView(location.hash==='#privata'?'privata':'valutazione');
 
 async function initFirebase(){
   if(!firebaseConfigured) return null;
@@ -35,50 +40,59 @@ export const prezzoCliente=(p,client)=>{
 };
 
 // ---------- Valutazione pubblica ----------
-const PROPOSTE={
-  'controllo-peso':[['Formula 1','1 pasto sostitutivo al giorno secondo etichetta'],['Infuso a base di erbe','secondo etichetta'],['Aloe','secondo etichetta']],
-  'massa-muscolare':[['Formula 1','secondo etichetta'],['Proteine personalizzate / PDM','per aumentare le proteine dei pasti'],['Rebuild Strength / CR7','dopo allenamento, secondo etichetta']],
-  'energia-sport':[['CR7 Drive','durante attività, secondo etichetta'],['Hydrate','per l’idratazione, secondo etichetta'],['LiftOff','secondo etichetta']],
-  'regolarita-intestinale':[['Aloe','secondo etichetta'],['Fibre / Active Fiber','secondo etichetta'],['Formula 1','colazione equilibrata, secondo etichetta']],
-  'nutrizione':[['Formula 1','colazione equilibrata, secondo etichetta'],['Formula 2 vitamine/minerali','secondo etichetta'],['Aloe','secondo etichetta']]
-};
-function calcolaRiepilogo(d){
-  const peso=parseFloat(d.peso), altezza=parseFloat(d.altezza);
-  const bmi=peso&&altezza?peso/((altezza/100)**2):null;
-  const fattori={sedentario:1.2,leggera:1.4,media:1.6,intensa:1.9};
-  const proteine=peso?Math.round(peso*(d.obiettivo==='massa-muscolare'?1.6:1.2)):null;
-  const acqua=peso?Math.round(peso*30)/1000:null;
-  const medico=!!(d.gravidanza||d.farmaci||d.sintomi||d.disturbiAlimentari||d.minore);
-  let proposta=medico?[]:(PROPOSTE[d.obiettivo]||PROPOSTE.nutrizione).map(x=>({prodotto:x[0],uso:x[1]}));
-  if(/latte|lattosio/i.test(d.intolleranze||'')) proposta=proposta.filter(p=>!/formula 1|barrette/i.test(p.prodotto));
-  return {bmi:bmi?Math.round(bmi*10)/10:null,proteineG:proteine,acquaL:acqua,
-          fattoreAttivita:fattori[d.attivita]||1.2,medico,proposta,
-          nota:'Numeri indicativi di benessere generale, non diagnosi. Verificare allergie/intolleranze in etichetta.'};
-}
 function testoValutazione(d,r){
-  return `Nuova valutazione benessere\nNome: ${d.nome}\nEmail: ${d.email||'-'}\nTelefono: ${d.telefono||'-'}\n`+
-   `Età: ${d.eta||'-'} Peso: ${d.peso||'-'} kg Altezza: ${d.altezza||'-'} cm\nObiettivo: ${d.obiettivo}\n`+
-   `Attività: ${d.attivita} Acqua: ${d.acqua||'-'} L Gusti: ${d.gusti||'-'} Intolleranze: ${d.intolleranze||'-'}\n`+
-   `BMI indicativo: ${r.bmi??'-'} Proteine indicative: ${r.proteineG??'-'} g Acqua indicativa: ${r.acquaL??'-'} L\n`+
+  return `Nuova valutazione benessere
+Nome: ${d.nome}
+Email: ${d.email||'-'}
+Telefono: ${d.telefono||'-'}
+`+
+   `Età: ${d.eta||'-'} Peso: ${d.peso||'-'} kg Altezza: ${d.altezza||'-'} cm Vita: ${d.vita||'-'} Fianchi: ${d.fianchi||'-'}
+Obiettivo: ${d.obiettivo}
+`+
+   `Attività: ${d.attivita} Acqua: ${d.acqua||'-'} L Sonno: ${d.sonno||'-'} h Gusti: ${d.gusti||'-'} Intolleranze: ${d.intolleranze||'-'}
+`+
+   `Stime: BMI ${r.bmi??'-'} (${r.bmiFascia??'-'}), basale ${r.metabolismoBasaleKcal??'-'} kcal, fabbisogno ${r.fabbisognoKcal??'-'} kcal, obiettivo ${r.kcalObiettivo??'-'} kcal
+`+
+   `Macro indicativi: proteine ${r.proteineG??'-'} g (${r.proteinePct??'-'}%), carboidrati ${r.carboidratiG??'-'} g (${r.carboidratiPct??'-'}%), grassi ${r.grassiG??'-'} g (${r.grassiPct}%), fibre ${r.fibreG??'-'} g, acqua ${r.acquaL??'-'} L
+`+
    (r.medico?'PRIMA IL MEDICO: situazione segnalata, nessuna proposta automatica.\n':
-     'Proposta senza prezzi: '+r.proposta.map(p=>p.prodotto).join(', ')+'\n');
+     'Proposta senza prezzi: '+r.proposta.map(p=>p.prodotto).join(', ')+'\nRicette: '+r.ricette.map(x=>x.nome).join('; ')+'\n');
 }
 $('#formValutazione').addEventListener('submit',async e=>{
   e.preventDefault();
   const fd=new FormData(e.target), d={};
   for(const [k,v] of fd.entries()) d[k]=v;
   ['consenso','gravidanza','farmaci','sintomi','disturbiAlimentari','minore'].forEach(k=>d[k]=fd.has(k));
-  const r=calcolaRiepilogo(d); d.riepilogo=r;
+  const r=calcolaRiepilogo(d);
   const box=$('#riepilogo'); box.classList.remove('hidden');
-  box.innerHTML=`<h2>Il tuo riepilogo indicativo</h2>
-    <p>BMI: <strong>${r.bmi??'—'}</strong> · Proteine indicative: <strong>${r.proteineG??'—'} g/giorno</strong> · Acqua indicativa: <strong>${r.acquaL??'—'} L/giorno</strong></p>
-    ${r.medico?'<p class="notice"><strong>Prima il medico:</strong> per la situazione segnalata non faccio una proposta automatica. Nicolas ti ricontatta dopo il parere medico.</p>'
-      :'<h3>Proposta di partenza (senza prezzi)</h3><ul>'+r.proposta.map(p=>`<li><strong>${esc(p.prodotto)}</strong> — ${esc(p.uso)}</li>`).join('')+'</ul>'}
+  const stat=(label,val,sub='')=>`<div class="stat"><small>${label}</small><strong>${val??'—'}</strong>${sub?`<span>${sub}</span>`:''}</div>`;
+  box.innerHTML=`<h2>Il tuo riepilogo benessere stimato</h2>
+    <p class="notice">Valori <strong>stimati e indicativi</strong> di benessere generale, non una diagnosi HGO o medica e senza promesse di risultato.</p>
+    <div class="stats">
+      ${stat('BMI stimato',r.bmi,r.bmiFascia?'fascia '+r.bmiFascia:'')}
+      ${stat('Vita/fianchi',r.vitaFianchi)}${stat('Vita/altezza',r.vitaAltezza)}
+      ${stat('Metabolismo basale',r.metabolismoBasaleKcal&&r.metabolismoBasaleKcal+' kcal')}
+      ${stat('Fabbisogno stimato',r.fabbisognoKcal&&r.fabbisognoKcal+' kcal','fattore attività '+r.fattoreAttivita)}
+      ${stat('Energia obiettivo',r.kcalObiettivo&&r.kcalObiettivo+' kcal')}
+      ${stat('Proteine',r.proteineG&&r.proteineG+' g',(r.proteinePct??'—')+'% · '+r.proteinePerKg+' g/kg')}
+      ${stat('Carboidrati',r.carboidratiG&&r.carboidratiG+' g',(r.carboidratiPct??'—')+'%')}
+      ${stat('Grassi',r.grassiG&&r.grassiG+' g',r.grassiPct+'%')}
+      ${stat('Fibre',r.fibreG&&r.fibreG+' g')}${stat('Acqua indicativa',r.acquaL&&r.acquaL+' L')}
+    </div>
+    <p><strong>Piatto pratico:</strong> ${esc(r.piattoPratico)}</p>
+    ${r.medico?'<p class="notice"><strong>Prima il medico:</strong> per la situazione segnalata non faccio proposta, ricette o piano automatico. Nicolas ti ricontatta dopo il parere medico.</p>':`
+    <h3>Proposta di partenza (senza prezzi)</h3><ul>${r.proposta.map(x=>`<li><strong>${esc(x.prodotto)}</strong> — ${esc(x.uso)}</li>`).join('')}</ul>
+    <h3>Giornata tipo indicativa</h3><ul>${r.giornataTipo.map(x=>`<li><strong>${esc(x.pasto)}:</strong> ${esc(x.idea)}</li>`).join('')}</ul>
+    <h3>3 ricette semplici secondo gusti e intolleranze</h3>
+    ${r.ricette.map(x=>`<article class="ricetta"><h4>${esc(x.nome)}</h4><p><strong>Ingredienti:</strong> ${esc(x.ingredienti)}</p><p>${esc(x.preparazione)}</p></article>`).join('')}
+    <h3>Allenamento e recupero</h3><p>${esc(r.allenamento.settimana)}</p><p>${esc(r.allenamento.recupero)}</p>`}
+    <h3>Prossimi passi</h3><ol>${r.prossimiPassi.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+    <details><summary>Come sono calcolati i numeri</summary><p>${esc(r.formule)}</p></details>
     <p class="muted">${esc(r.nota)}</p><div id="invioBox"></div>`;
   const invio=$('#invioBox'), esito=$('#esitoValutazione');
   if(fb){
     try{
-      const payload={...d,creataIl:fb.serverTimestamp(),fonte:'sito-github-firebase'};
+      const payload=payloadValutazione(d,r,fb.serverTimestamp());
       await fb.addDoc(fb.collection(fb.db,'valutazioni'),payload);
       esito.textContent='Valutazione inviata a Nicolas. Grazie!';
       invio.innerHTML='<p><strong>Inviata.</strong> Nicolas la trova nella sua area privata e ti ricontatta.</p>';
@@ -195,9 +209,9 @@ function renderClients(){
 }
 function renderValutazioni(){
   $('#valutazioniRicevute').innerHTML=valutazioni.map(v=>`<article class="valutazione">
-    <h3>${esc(v.nome)}</h3><p>${esc(v.email||'')} ${esc(v.telefono||'')} · Obiettivo: ${esc(v.obiettivo)}</p>
-    <p>Peso ${esc(v.peso||'—')} kg · Altezza ${esc(v.altezza||'—')} cm · BMI ${v.riepilogo?.bmi??'—'} · Proteine ${v.riepilogo?.proteineG??'—'} g · Acqua ${v.riepilogo?.acquaL??'—'} L</p>
-    <p>${v.riepilogo?.medico?'<strong>Prima il medico.</strong>':'Proposta: '+esc((v.riepilogo?.proposta||[]).map(p=>p.prodotto).join(', '))}</p>
+    <h3>${esc(v.nome)}</h3><p>${esc(v.contatto||[v.email,v.telefono].filter(Boolean).join(' | '))} · Obiettivo: ${esc(v.obiettivo)}</p>
+    <p>Peso ${esc(v.dati?.peso??v.peso??'—')} kg · Altezza ${esc(v.dati?.altezza??v.altezza??'—')} cm · BMI ${v.riepilogo?.bmi??'—'} · Fabbisogno ${v.riepilogo?.fabbisognoKcal??'—'} kcal · Obiettivo ${v.riepilogo?.kcalObiettivo??'—'} kcal · Proteine ${v.riepilogo?.proteineG??'—'} g · Carboidrati ${v.riepilogo?.carboidratiG??'—'} g · Grassi ${v.riepilogo?.grassiG??'—'} g · Acqua ${v.riepilogo?.acquaL??'—'} L</p>
+    <p>${v.riepilogo?.medico?'<strong>Prima il medico.</strong>':'Proposta: '+esc((v.proposta||v.riepilogo?.proposta||[]).map(p=>p.prodotto).join(', '))}</p>
     <p class="muted">Intolleranze: ${esc(v.intolleranze||'—')} · Gusti: ${esc(v.gusti||'—')}</p></article>`).join('')
     ||'<p>Nessuna valutazione ricevuta in archivio.</p>';
 }
