@@ -332,3 +332,36 @@ export async function salvaGiornataValutazione(v,righe,{fb=null,user=null,storag
   if(v)v.giornataNicolas=giornata;
   return {dove:'locale',giornata};
 }
+
+// ---------- Ricerca catalogo privato con parole parziali ----------
+export function normalizzaRicercaCatalogo(testo){
+  return String(testo??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().replace(/[^a-z0-9]+/g,' ')
+    .replace(/\bimmunobooster\b/g,'immuno booster')
+    .replace(/\bimmunebooster\b/g,'immune booster')
+    .replace(/\bimmune\b/g,'immune immuno').trim();
+}
+export function prodottoCorrispondeRicercaCatalogo(prodotto,query){
+  const termini=normalizzaRicercaCatalogo(query).split(' ').filter(Boolean);
+  if(!termini.length)return true;
+  const testo=normalizzaRicercaCatalogo([
+    prodotto?.name||prodotto?.prodotto||'',
+    prodotto?.code||prodotto?.codice||'',
+    ...(Array.isArray(prodotto?.categories)?prodotto.categories:(prodotto?.categorie||[]))
+  ].join(' '));
+  return termini.every(termine=>testo.includes(termine));
+}
+export function opzioniRicercaCatalogo(prodotti){
+  const opzioni=[];
+  for(const p of opzioniProdottiGiornata(prodotti)){
+    opzioni.push({
+      value:p.prodotto+(p.codice?' ('+p.codice+')':''),
+      label:[p.codice,...(p.categorie||[])].filter(Boolean).join(' · ')
+    });
+    if(/\bimmune booster\b/i.test(p.prodotto))opzioni.push({
+      value:'Immuno Booster'+(p.codice?' ('+p.codice+')':''),
+      label:[p.prodotto,p.codice,...(p.categorie||[])].filter(Boolean).join(' · ')
+    });
+  }
+  return opzioni;
+}

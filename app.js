@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione,noteValutazione,salvaNoteValutazione,PASTI_GIORNATA,giornataValutazione,salvaGiornataValutazione,opzioniProdottiGiornata} from './valutazione.js?v=47';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione,noteValutazione,salvaNoteValutazione,PASTI_GIORNATA,giornataValutazione,salvaGiornataValutazione,opzioniProdottiGiornata,prodottoCorrispondeRicercaCatalogo,opzioniRicercaCatalogo} from './valutazione.js?v=48';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -177,15 +177,20 @@ async function persistClient(c){
 function renderCategories(){
   $('#categoria').innerHTML='<option value="">Tutte</option>'+categories.map(c=>`<option>${esc(c)}</option>`).join('');
 }
+function renderSearchSuggestions(){
+  const lista=$('#prodottiRicercaOptions'); if(!lista)return;
+  lista.innerHTML=opzioniRicercaCatalogo(products)
+    .map(p=>`<option value="${esc(p.value)}" label="${esc(p.label)}"></option>`).join('');
+}
 function fuori(p){ return p.archiviato||(p.fuoriCatalogo&&p.fuoriCatalogoMy); }
 function renderProducts(){
-  const q=$('#cerca').value.trim().toUpperCase(), cat=$('#categoria').value, filtro=$('#filtroCatalogo').value;
+  const q=$('#cerca').value, cat=$('#categoria').value, filtro=$('#filtroCatalogo').value;
   percMio=Number($('#percMio').value||50);
   let list=products.filter(p=>{
     if(filtro==='principale'&&fuori(p))return false;
     if(filtro==='fuori'&&!fuori(p))return false;
     if(cat&&!(p.categories||[]).includes(cat))return false;
-    return !q||String(p.code).toUpperCase().includes(q)||p.name.toUpperCase().includes(q);
+    return prodottoCorrispondeRicercaCatalogo(p,q);
   });
   $('#conteggioProdotti').textContent=`${list.length} prodotti · tua percentuale ${percMio}%`;
   $('#prodotti').innerHTML=list.slice(0,300).map(p=>{
@@ -646,7 +651,7 @@ function renderShare(){
 }
 async function showPrivate(){
   $('#privataContenuto').classList.remove('hidden'); $('#clientiContenuto').classList.remove('hidden'); $('#clientiLoginMsg').classList.add('hidden');
-  $('#percMio').value=percMio; renderCategories(); renderShare(); renderProducts(); renderClients(); renderValutazioni();
+  $('#percMio').value=percMio; renderCategories(); renderSearchSuggestions(); renderShare(); renderProducts(); renderClients(); renderValutazioni();
 }
 ['cerca','categoria','filtroCatalogo'].forEach(id=>$('#'+id).addEventListener('input',renderProducts));
 $('#percMio').addEventListener('input',async e=>{percMio=Number(e.target.value||50);saveLocal();
