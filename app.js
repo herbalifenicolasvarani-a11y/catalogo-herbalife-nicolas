@@ -1,4 +1,4 @@
-import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=43';
+import {calcolaRiepilogo,payloadValutazione,schedaClienteDaValutazione,trovaClienteDuplicato,aggiornaSchedaConValutazione} from './valutazione.js?v=44';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6,10 +6,21 @@ const cfg=window.FIREBASE_CONFIG||{};
 const firebaseConfigured=!!cfg.apiKey&&!String(cfg.apiKey).includes('INCOLLA')&&!String(cfg.projectId||'').includes('INCOLLA');
 let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50, catalogoPubblico=[], selectedClientId='', clientDetailOpen=false, linkHgo='';
 const linkEtichettaPdf=codice=>'https://www.herbalife.com/assets/market-reusable-assets/emea/italy/documents/product-label/pl-'+encodeURIComponent(String(codice).toLowerCase())+'-it.pdf';
+const linkAcquistoGo=codice=>'https://nicolasvarani.goherbalife.com/Catalog/Product/Details/it-IT/'+encodeURIComponent(codice);
 function testoEtichette(items){
-  const elenco=items.filter(x=>x?.code).map(x=>`- ${x.name||'Prodotto'} (codice ${x.code}): ${linkEtichettaPdf(x.code)}`).join('\n');
-  const uno=items.filter(x=>x?.code).length===1;
-  return `Ciao, sono Nicolas Varani. Ti mando ${uno?'l\'etichetta PDF Herbalife':'le etichette PDF Herbalife'} da guardare con calma:\n${elenco}\n\nGuarda bene contenuti e allergeni. Se hai dubbi, terapie in corso o situazioni particolari, ${uno?'falla':'falle'} vedere al medico prima di ${uno?'usarlo':'usarli'}. Dimmi se ti ${uno?'va bene':'vanno bene'}.`;
+  const validi=items.filter(x=>x?.code);
+  const elenco=validi.map(x=>`- ${x.name||'Prodotto'} (codice ${x.code})\n  Etichetta PDF Herbalife: ${linkEtichettaPdf(x.code)}\n  Se va bene, acquista su GoHerbalife: ${linkAcquistoGo(x.code)}`).join('\n');
+  const uno=validi.length===1;
+  const codici=validi.map(x=>x.code).join(', ');
+  return `Ciao, sono Nicolas Varani. Ti mando ${uno?'l\'etichetta PDF Herbalife':'le etichette PDF Herbalife'} da guardare con calma:\n${elenco}\n\nGuarda bene contenuti e allergeni. Se hai dubbi, terapie in corso o situazioni particolari, ${uno?'falla':'falle'} vedere al medico prima di ${uno?'usarlo':'usarli'}.\nRispondimi OK seguito dal codice se va bene, NO seguito dal codice se non va bene (codici: ${codici}). Se confermi, dal link GoHerbalife puoi aggiungerlo al carrello e acquistarlo.`;
+}
+function pulsantiAcquistoGo(items){
+  const validi=items.filter(x=>x?.code); if(!validi.length)return '';
+  const elenco=validi.map(x=>`- ${x.name||'Prodotto'} (codice ${x.code})${x.qty?` x ${x.qty}`:''}: ${linkAcquistoGo(x.code)}`).join('\n');
+  const testo=encodeURIComponent(`Ciao, sono Nicolas Varani. Ecco i link GoHerbalife dei prodotti confermati, aprili per aggiungerli al carrello:\n${elenco}\n\nControlla bene carrello e totale prima di pagare. Se hai dubbi su contenuti o allergeni, guarda l'etichetta e senti il medico.`);
+  const oggetto=encodeURIComponent('Link acquisto GoHerbalife');
+  return `<a class="button" target="_blank" rel="noopener" href="https://wa.me/?text=${testo}">Invia link acquisto GoHerbalife WhatsApp</a>
+        <a class="button" href="mailto:?subject=${oggetto}&body=${testo}">Invia link acquisto GoHerbalife email</a>`;
 }
 function pulsantiEtichette(items,labelWhatsapp,labelEmail){
   const validi=items.filter(x=>x?.code); if(!validi.length)return '';
@@ -299,7 +310,8 @@ function valutazioniClienteHtml(c){
   return '<section><h4>Valutazioni di questo cliente ('+list.length+')</h4><p class="muted">Storico per controlli, dalla più vecchia alla più recente.</p>'+
     list.map(v=>{const r=v.riepilogo||{},i=valutazioni.indexOf(v);
       const prodotti=(v.proposta||r.proposta||[]).map(x=>'<li><strong>'+esc(x.nomeCatalogo||x.prodotto)+'</strong>'+(x.codice?' <span class="codice">'+esc(x.codice)+'</span>':'')+' — '+esc(x.uso||'secondo etichetta')+(x.durata?' · '+esc(x.durata):'')+'</li>').join('');
-      return '<details><summary><strong>'+esc(dataTesto(v))+'</strong> · Obiettivo: '+esc(v.obiettivo||'—')+' · BMI '+(r.bmi??'—')+' · Energia obiettivo '+(r.kcalObiettivo??'—')+' kcal · Proteine '+(r.proteineG??'—')+' g</summary>'
+      return '<details><summary><strong>'+esc(v.nome||c.name||'Valutazione')+' · '+esc(dataTesto(v))+'</strong> <span class="muted">(tocca per aprire)</span></summary>'
+        +'<p>Obiettivo: '+esc(v.obiettivo||'—')+' · BMI '+(r.bmi??'—')+' · Energia obiettivo '+(r.kcalObiettivo??'—')+' kcal · Proteine '+(r.proteineG??'—')+' g</p>'
         +'<section><h4>Prodotti consigliati e come usarli</h4>'+(r.medico?'<p><strong>Prima il medico.</strong> Nessuna proposta automatica.</p>':prodotti?'<ul>'+prodotti+'</ul>':NON_SALVATO)+'</section>'
         +sezioni47Html(v)+pulsantiValutazioneCompleta(v,i)+'</details>';}).join('')+'</section>';
 }
@@ -341,8 +353,9 @@ function renderClients(){
     :'<p class="muted">Nessun prodotto da ordinare: attiva “Somma” e metti quantità maggiore di 0.</p>'}
     <p class="notice">Nessun ordine automatico: apri i prodotti, mettili nel carrello MyHerbalife e <strong>controlla carrello prima di pagare</strong>.</p></section>`;
   const etichetteClienteHtml=ordineItems.length?`<section><h4>Etichette prodotti per il cliente</h4>
-    <p class="muted">Invia le etichette PDF Herbalife dei prodotti con “Somma” attiva e quantità maggiore di 0, senza prezzi.</p>
-    <div class="row">${pulsantiEtichette(ordineItems.map(({p})=>({name:p.name,code:p.code})),'Invia etichette prodotti WhatsApp','Invia etichette prodotti email')}</div></section>`
+    <p class="muted">Invia le etichette PDF Herbalife dei prodotti con “Somma” attiva e quantità maggiore di 0, senza prezzi. La scheda cliente resta registrata con i prodotti scelti: invio etichette/link acquisto non cancella né azzera niente.</p>
+    <div class="row">${pulsantiEtichette(ordineItems.map(({p})=>({name:p.name,code:p.code})),'Invia etichette prodotti WhatsApp','Invia etichette prodotti email')}</div>
+    <div class="row">${pulsantiAcquistoGo(ordineItems.map(({it,p})=>({name:p.name,code:p.code,qty:Number(it.qty)})))}</div></section>`
     :'<section><h4>Etichette prodotti per il cliente</h4><p class="muted">Attiva “Somma” e metti quantità maggiore di 0 per inviare le schede prodotto.</p></section>';
   box.innerHTML=`
     <label class="cliente-selettore">Scegli cliente
@@ -389,11 +402,11 @@ function renderValutazioni(){
   $('#valutazioniRicevute').innerHTML=valutazioni.map((v,i)=>{
     const r=v.riepilogo||{}, d=v.dati||{};
     const prodotti=(v.proposta||r.proposta||[]).map(p=>`<li><strong>${esc(p.nomeCatalogo||p.prodotto)}</strong> ${p.codice?`<span class="codice">${esc(p.codice)}</span>`:''} — ${esc(p.uso||'')} · ${esc(p.durata||'')}</li>`).join('');
-    return `<article class="valutazione">
-    <h3>${esc(v.nome)} · ${esc(dataTesto(v))}</h3><p>${esc(v.contatto||[v.email,v.telefono].filter(Boolean).join(' | '))} · Obiettivo: ${esc(v.obiettivo)}</p>
+    return `<article class="valutazione"><details>
+    <summary><strong>${esc(v.nome)} · ${esc(dataTesto(v))}</strong> <span class="muted">(tocca per aprire)</span></summary>
+    <p>${esc(v.contatto||[v.email,v.telefono].filter(Boolean).join(' | '))} · Obiettivo: ${esc(v.obiettivo)}</p>
     <p>BMI ${r.bmi??'—'} · Energia obiettivo ${r.kcalObiettivo??'—'} kcal · Proteine ${r.proteineG??'—'} g · Acqua ${r.acquaL??'—'} L</p>
     <p>${r.medico?'<strong>Prima il medico.</strong>':'Prodotti: '+esc((v.proposta||r.proposta||[]).map(p=>p.nomeCatalogo||p.prodotto).join(', '))}</p>
-    <details><summary>Dettaglio completo per ricontatto</summary>
       <p>Età ${esc(d.eta??'—')} · Peso ${esc(d.peso??v.peso??'—')} kg · Altezza ${esc(d.altezza??v.altezza??'—')} cm · Vita ${esc(d.vita??'—')} · Fianchi ${esc(d.fianchi??'—')} · Peso comodo ${esc(d.pesoDesiderato??'—')} kg (${esc(d.periodoComodo||'—')})</p>
       <p>Colazione: ${esc(d.colazione||'—')} · Pasti: ${esc(d.pastiGiorno||'—')} · Acqua circa ${esc(d.acqua??'—')} L · Attività ${esc(d.attivita||'—')} · Allenamenti ${esc(d.allenamentiSettimana||'—')} · Sonno ${esc(d.sonno??'—')} h · Stress ${esc(d.stress||'—')}</p>
       <p>Macro: proteine ${r.proteineG??'—'} g (${r.proteinePct??'—'}%), carboidrati ${r.carboidratiG??'—'} g (${r.carboidratiPct??'—'}%), grassi ${r.grassiG??'—'} g (${r.grassiPct??'—'}%), fibre ${r.fibreG??'—'} g · Fabbisogno ${r.fabbisognoKcal??'—'} kcal</p>
@@ -412,7 +425,7 @@ function renderValutazioni(){
         <button class="primary" data-crea-scheda="${i}">Aggiungi scheda cliente dai prodotti consigliati</button>
         <p class="muted" id="schedaEsito${i}" role="status"></p>
       </div>`}
-    </details><div class="row"><button data-del-valutazione="${i}">Elimina valutazione</button><span class="muted" id="eliminaEsito${i}" role="status"></span></div></article>`}).join('')
+    <div class="row"><button data-del-valutazione="${i}">Elimina valutazione</button><span class="muted" id="eliminaEsito${i}" role="status"></span></div></details></article>`}).join('')
     ||'<p>Nessuna valutazione ricevuta in archivio.</p>';
   bindValutazioneCompleta();
   $$('[data-crea-scheda]').forEach(b=>b.onclick=async()=>{
