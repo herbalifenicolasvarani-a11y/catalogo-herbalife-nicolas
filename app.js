@@ -4,7 +4,7 @@ const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'cu
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg=window.FIREBASE_CONFIG||{};
 const firebaseConfigured=!!cfg.apiKey&&!String(cfg.apiKey).includes('INCOLLA')&&!String(cfg.projectId||'').includes('INCOLLA');
-let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50, catalogoPubblico=[], selectedClientId=''; clientDetailOpen=false;
+let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50, catalogoPubblico=[], selectedClientId='', clientDetailOpen=false;
 fetch('data/prodotti-pubblici.json').then(r=>r.ok?r.json():[]).then(d=>catalogoPubblico=Array.isArray(d)?d:[]).catch(()=>{});
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -198,7 +198,7 @@ function renderProducts(){
 }
 function renderClients(){
   const box=$('#clienti');
-  if(!clients.length){ selectedClientId=''; clientDetailOpen=false; box.innerHTML='<p>Nessuna scheda cliente. Aggiungi il primo cliente qui sopra.</p>'; return; }
+  if(!clients.length){ selectedClientId='', clientDetailOpen=false; box.innerHTML='<p>Nessuna scheda cliente. Aggiungi il primo cliente qui sopra.</p>'; return; }
   if(!clients.some(c=>String(c.id)===String(selectedClientId))) selectedClientId=String(clients[0].id);
   const c=clients.find(x=>String(x.id)===String(selectedClientId));
   let totale=0,costoTot=0;
@@ -265,7 +265,7 @@ function renderClients(){
   $$('[data-modo]').forEach(i=>i.onchange=async()=>{const x=find(i.dataset.modo);x.modo=i.value;await persistClient(x);renderClients();renderProducts();});
   $$('[data-del-client]').forEach(b=>b.onclick=async()=>{const x=find(b.dataset.delClient);
     if(fb&&user&&String(x.id).length>8)await fb.deleteDoc(fb.doc(fb.db,'clienti',String(x.id)));
-    clients=clients.filter(y=>y!==x);selectedClientId=''; clientDetailOpen=false;saveLocal();renderClients();renderProducts();});
+    clients=clients.filter(y=>y!==x);selectedClientId='', clientDetailOpen=false;saveLocal();renderClients();renderProducts();});
 }
 function testoRicontatto(v){
   const r=v.riepilogo||{}, prodotti=(v.proposta||r.proposta||[]).map(p=>p.nomeCatalogo?p.nomeCatalogo+' ('+p.codice+')':p.prodotto).join(', ');
