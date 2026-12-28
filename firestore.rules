@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      // Solo l'account proprietario. IMPORTANTE: in Firebase Auth disabilitare
+      // la registrazione pubblica, l'unico utente deve essere Nicolas.
+      return request.auth != null
+        && request.auth.token.email == 'herbalife.nicolas.varani@gmail.com';
+    }
+    function validValutazione() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['nome','email','telefono','consenso','sesso','eta','peso','altezza','vita','fianchi','torace','coscia','attivita','acqua','colazione','sonno','obiettivo','noteObiettivo','gusti','intolleranze','gravidanza','farmaci','sintomi','disturbiAlimentari','minore','riepilogo','creataIl','fonte'])
+        && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 120
+        && d.consenso == true
+        && d.obiettivo is string && d.obiettivo.size() <= 60
+        && d.creataIl == request.time;
+    }
+    // Pubblico: puo' solo CREARE una valutazione valida. Mai leggere/modificare.
+    match /valutazioni/{id} {
+      allow create: if validValutazione();
+      allow read, update, delete: if isOwner();
+    }
+    // Privato: catalogo con costi, clienti, impostazioni. Solo Nicolas autenticato.
+    match /prodotti/{id} { allow read, write: if isOwner(); }
+    match /clienti/{id} { allow read, write: if isOwner(); }
+    match /impostazioni/{id} { allow read, write: if isOwner(); }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

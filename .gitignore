@@ -1,0 +1,6 @@
+# DATI PRIVATI: mai nel repo pubblico GitHub.
+# products.json contiene listini/costi/base sconto: importarlo in Firestore
+# dal pulsante proprietario e NON committarlo.
+data/products.json
+backup*.json
+*.local.json

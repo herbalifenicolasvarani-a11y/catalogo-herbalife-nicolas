@@ -1,0 +1,14 @@
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f7f2;color:#17251a;line-height:1.45}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #d8e5d8}
+.brand{display:flex;gap:10px;align-items:center}.brand small{display:block;color:#5b6b5e}.logo{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#1d7a3a;color:#fff;font-weight:800}
+nav{display:flex;gap:8px}button,.button,.filebtn{border:1px solid #9db8a2;background:#fff;color:#145c2a;border-radius:10px;padding:9px 13px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
+button.active,.primary{background:#1d7a3a;color:#fff;border-color:#1d7a3a}.primary{width:100%;font-weight:700;margin-top:12px}
+main{max-width:980px;margin:auto;padding:14px}.card{background:#fff;border:1px solid #dbe7db;border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 2px 10px #0000000d}
+.hero{background:linear-gradient(135deg,#e7f5e9,#fff)}h1{font-size:1.55rem;margin:.2em 0}h2{margin-top:1.2em}label{display:block;margin:10px 0;font-weight:600}
+input,select,textarea{width:100%;margin-top:5px;padding:11px;border:1px solid #b9cbbc;border-radius:10px;font:inherit;background:#fff;color:#17251a}
+.check{font-weight:400}.check input{width:auto;margin-right:8px}.grid{display:grid;grid-template-columns:1fr;gap:0 14px}@media(min-width:700px){.grid{grid-template-columns:1fr 1fr}}
+.hidden{display:none!important}.notice{background:#fff7d6;border:1px solid #e5cf7a;padding:10px;border-radius:10px}.version{color:#5b6b5e;font-size:.9rem}
+.prodotto,.cliente,.valutazione{border:1px solid #dbe7db;border-radius:14px;padding:13px;margin:10px 0}.prodotto h3,.cliente h3{margin:.1em 0}.codice{font-family:ui-monospace,monospace;background:#eef5ee;padding:2px 7px;border-radius:6px}
+.prezzi{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0}.prezzo{background:#f4f9f4;border-radius:10px;padding:9px}.prezzo small{display:block;color:#5b6b5e}.prezzo strong{font-size:1.08rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row input{width:auto}.muted{color:#5b6b5e}.totale{font-size:1.15rem;font-weight:800}details{margin-top:8px}footer{max-width:980px;margin:auto;padding:10px 16px 30px;color:#5b6b5e;font-size:.92rem}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #e1ece1;padding:7px;text-align:left;vertical-align:top}
