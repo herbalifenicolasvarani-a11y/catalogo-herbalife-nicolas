@@ -4,7 +4,7 @@ const eur=v=>v==null||isNaN(v)?'—':Number(v).toLocaleString('it-IT',{style:'cu
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cfg=window.FIREBASE_CONFIG||{};
 const firebaseConfigured=!!cfg.apiKey&&!String(cfg.apiKey).includes('INCOLLA')&&!String(cfg.projectId||'').includes('INCOLLA');
-let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50, catalogoPubblico=[];
+let fb=null, user=null, products=[], categories=[], clients=[], valutazioni=[], percMio=50, catalogoPubblico=[], selectedClientId='';
 fetch('data/prodotti-pubblici.json').then(r=>r.ok?r.json():[]).then(d=>catalogoPubblico=Array.isArray(d)?d:[]).catch(()=>{});
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -116,9 +116,20 @@ $('#formValutazione').addEventListener('submit',async e=>{
 });
 
 // ---------- Dati privati ----------
+function normalizzaCategorie(list){
+  // CR7/H24: categoria Herbalife 24 anche per catalogo gia importato in Firestore, senza reimport.
+  (list||[]).forEach(p=>{
+    const n=String(p.name||'').toLowerCase();
+    if(/cr7|h24|herbalife ?24|rebuild strength|creatine/.test(n)){
+      p.categories=p.categories||[];
+      if(!p.categories.includes('Herbalife 24')) p.categories.push('Herbalife 24');
+    }
+  });
+  return list;
+}
 async function loadLocalProducts(){
   try{ const r=await fetch('data/products.json'); if(!r.ok) throw 0; const d=await r.json();
-    products=d.products||[]; categories=d.categories||[]; percMio=d.percMio??50; return true;
+    products=normalizzaCategorie(d.products||[]); categories=[...new Set([...(d.categories||[]),...products.flatMap(p=>p.categories||[])])].sort(); percMio=d.percMio??50; return true;
   }catch{ return false; }
 }
 function saveLocal(){ localStorage.setItem('nv-clienti',JSON.stringify(clients)); localStorage.setItem('nv-perc',String(percMio)); }
@@ -129,7 +140,7 @@ async function loadFirestorePrivate(){
     fb.getDocs(fb.collection(fb.db,'prodotti')), fb.getDocs(fb.collection(fb.db,'clienti')),
     fb.getDocs(fb.query(fb.collection(fb.db,'valutazioni'),fb.orderBy('creataIl','desc'))),
     fb.getDocs(fb.collection(fb.db,'impostazioni'))]);
-  if(ps.size){ products=ps.docs.map(x=>x.data()); categories=[...new Set(products.flatMap(p=>p.categories||[]))].sort(); }
+  if(ps.size){ products=normalizzaCategorie(ps.docs.map(x=>x.data())); categories=[...new Set(products.flatMap(p=>p.categories||[]))].sort(); }
   clients=cs.docs.map(x=>({id:x.id,...x.data()}));
   valutazioni=vs.docs.map(x=>({id:x.id,...x.data()}));
   imp.docs.forEach(x=>{ if(x.id==='nicolas'&&x.data().percMio!=null) percMio=x.data().percMio; });
@@ -182,39 +193,49 @@ function renderProducts(){
     const c=clients.find(x=>String(x.id)===sel.value); if(!c)return;
     c.items=c.items||[]; const it=c.items.find(i=>i.code===sel.dataset.addClient);
     if(it)it.qty=(it.qty||0)+1; else c.items.push({code:sel.dataset.addClient,qty:1,included:true});
-    await persistClient(c); renderClients(); sel.value='';
+    await persistClient(c); selectedClientId=String(c.id); renderClients(); sel.value='';
   });
 }
 function renderClients(){
-  $('#clienti').innerHTML=clients.map(c=>{
-    let totale=0,costoTot=0;
-    const rows=(c.items||[]).map((it,idx)=>{
-      const p=products.find(x=>x.code===it.code); if(!p)return '';
-      const prezzo=prezzoCliente(p,c), costo=costoNicolas(p,percMio);
-      if(it.included&&prezzo!=null)totale+=prezzo*it.qty;
-      if(it.included&&costo!=null)costoTot+=costo*it.qty;
-      return `<tr><td>${esc(p.name)}<br><span class="codice">${esc(p.code)}</span></td>
-        <td><input type="number" min="0" step="1" value="${it.qty}" data-qty="${c.id}:${idx}" style="width:75px"></td>
-        <td><input type="checkbox" ${it.included?'checked':''} data-inc="${c.id}:${idx}"> Somma</td>
-        <td>${eur(prezzo)}</td><td><button data-remove="${c.id}:${idx}">Rimuovi</button></td></tr>`;
-    }).join('');
-    return `<article class="cliente"><h3>${esc(c.name)}</h3>
+  const box=$('#clienti');
+  if(!clients.length){ selectedClientId=''; box.innerHTML='<p>Nessuna scheda cliente. Aggiungi il primo cliente qui sopra.</p>'; return; }
+  if(!clients.some(c=>String(c.id)===String(selectedClientId))) selectedClientId=String(clients[0].id);
+  const c=clients.find(x=>String(x.id)===String(selectedClientId));
+  let totale=0,costoTot=0;
+  const rows=(c.items||[]).map((it,idx)=>{
+    const p=products.find(x=>x.code===it.code); if(!p)return '';
+    const prezzo=prezzoCliente(p,c), costo=costoNicolas(p,percMio);
+    if(it.included&&prezzo!=null)totale+=prezzo*it.qty;
+    if(it.included&&costo!=null)costoTot+=costo*it.qty;
+    return `<tr><td>${esc(p.name)}<br><span class="codice">${esc(p.code)}</span></td>
+      <td><input type="number" min="0" step="1" value="${it.qty}" data-qty="${c.id}:${idx}" style="width:75px"></td>
+      <td><input type="checkbox" ${it.included?'checked':''} data-inc="${c.id}:${idx}"> Somma</td>
+      <td>${eur(prezzo)}</td><td><button data-remove="${c.id}:${idx}">Rimuovi</button></td></tr>`;
+  }).join('');
+  box.innerHTML=`
+    <label class="cliente-selettore">Scegli cliente
+      <select id="clienteSelezionato">
+        ${clients.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(c.id)?'selected':''}>${esc(x.name)}${x.obiettivo?' · '+esc(x.obiettivo):''} · sconto ${x.scontoPct}% · modo ${x.modo}</option>`).join('')}
+      </select>
+    </label>
+    <article class="cliente"><h3>${esc(c.name)}</h3>
       <p class="muted">Obiettivo: ${esc(c.obiettivo||'—')} · Sconto ${c.scontoPct}% · Modo ${c.modo} (${c.modo==='A'?'da listino My':'da prezzo Go'})</p>
       <div class="row"><label>Sconto %<input type="number" min="0" max="100" step="0.1" value="${c.scontoPct}" data-sconto="${c.id}" style="width:90px"></label>
       <label>Modo<select data-modo="${c.id}"><option value="A" ${c.modo==='A'?'selected':''}>A listino My</option><option value="B" ${c.modo==='B'?'selected':''}>B prezzo Go</option></select></label>
       <button data-del-client="${c.id}">Elimina scheda</button></div>
-      <table><tr><th>Prodotto</th><th>Qtà</th><th>Totale</th><th>Prezzo cliente</th><th></th></tr>${rows}</table>
+      ${rows?`<table><tr><th>Prodotto</th><th>Qtà</th><th>Totale</th><th>Prezzo cliente</th><th></th></tr>${rows}</table>`
+        :'<p class="muted">Nessun prodotto in scheda. Aggiungilo dal catalogo con “Aggiungi questo prodotto al cliente…”.</p>'}
       <p class="totale">Totale cliente: ${eur(totale)}</p><p class="muted">Costo tuo: ${eur(costoTot)} · Margine: ${eur(totale-costoTot)}</p></article>`;
-  }).join('')||'<p>Nessuna scheda cliente.</p>';
-  const find=id=>clients.find(c=>String(c.id)===String(id));
-  $$('[data-qty]').forEach(i=>i.onchange=async()=>{const[id,idx]=i.dataset.qty.split(':');const c=find(id);c.items[idx].qty=Math.max(0,Number(i.value||0));await persistClient(c);renderClients();});
-  $$('[data-inc]').forEach(i=>i.onchange=async()=>{const[id,idx]=i.dataset.inc.split(':');const c=find(id);c.items[idx].included=i.checked;await persistClient(c);renderClients();});
-  $$('[data-remove]').forEach(b=>b.onclick=async()=>{const[id,idx]=b.dataset.remove.split(':');const c=find(id);c.items.splice(idx,1);await persistClient(c);renderClients();});
-  $$('[data-sconto]').forEach(i=>i.onchange=async()=>{const c=find(i.dataset.sconto);c.scontoPct=Number(i.value||0);await persistClient(c);renderClients();});
-  $$('[data-modo]').forEach(i=>i.onchange=async()=>{const c=find(i.dataset.modo);c.modo=i.value;await persistClient(c);renderClients();});
-  $$('[data-del-client]').forEach(b=>b.onclick=async()=>{const c=find(b.dataset.delClient);
-    if(fb&&user&&String(c.id).length>8)await fb.deleteDoc(fb.doc(fb.db,'clienti',String(c.id)));
-    clients=clients.filter(x=>x!==c);saveLocal();renderClients();renderProducts();});
+  const find=id=>clients.find(x=>String(x.id)===String(id));
+  $('#clienteSelezionato').onchange=e=>{selectedClientId=e.target.value;renderClients();};
+  $$('[data-qty]').forEach(i=>i.onchange=async()=>{const[id,idx]=i.dataset.qty.split(':');const x=find(id);x.items[idx].qty=Math.max(0,Number(i.value||0));await persistClient(x);renderClients();});
+  $$('[data-inc]').forEach(i=>i.onchange=async()=>{const[id,idx]=i.dataset.inc.split(':');const x=find(id);x.items[idx].included=i.checked;await persistClient(x);renderClients();});
+  $$('[data-remove]').forEach(b=>b.onclick=async()=>{const[id,idx]=b.dataset.remove.split(':');const x=find(id);x.items.splice(idx,1);await persistClient(x);renderClients();});
+  $$('[data-sconto]').forEach(i=>i.onchange=async()=>{const x=find(i.dataset.sconto);x.scontoPct=Number(i.value||0);await persistClient(x);renderClients();renderProducts();});
+  $$('[data-modo]').forEach(i=>i.onchange=async()=>{const x=find(i.dataset.modo);x.modo=i.value;await persistClient(x);renderClients();renderProducts();});
+  $$('[data-del-client]').forEach(b=>b.onclick=async()=>{const x=find(b.dataset.delClient);
+    if(fb&&user&&String(x.id).length>8)await fb.deleteDoc(fb.doc(fb.db,'clienti',String(x.id)));
+    clients=clients.filter(y=>y!==x);selectedClientId='';saveLocal();renderClients();renderProducts();});
 }
 function testoRicontatto(v){
   const r=v.riepilogo||{}, prodotti=(v.proposta||r.proposta||[]).map(p=>p.nomeCatalogo?p.nomeCatalogo+' ('+p.codice+')':p.prodotto).join(', ');
@@ -266,7 +287,7 @@ $('#percMio').addEventListener('input',async e=>{percMio=Number(e.target.value||
 $('#formCliente').addEventListener('submit',async e=>{e.preventDefault();
   const c={id:Date.now(),name:$('#clienteNome').value.trim(),obiettivo:$('#clienteObiettivo').value.trim(),
     scontoPct:Number($('#clienteSconto').value||0),modo:$('#clienteModo').value,items:[]};
-  clients.push(c);await persistClient(c);e.target.reset();renderClients();renderProducts();});
+  clients.push(c);await persistClient(c);selectedClientId=String(c.id);e.target.reset();renderClients();renderProducts();});
 $('#fileImport').addEventListener('change',async e=>{
   const file=e.target.files[0]; if(!file||!fb||!user)return;
   const raw=JSON.parse(await file.text()), data=raw.data||raw;

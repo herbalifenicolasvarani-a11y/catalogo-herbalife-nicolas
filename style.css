@@ -32,3 +32,5 @@ legend{font-weight:700;padding:0 6px}
 #riepilogo h3{border-top:2px solid #dbe7db;padding-top:12px;margin-top:18px}
 
 .view{display:none}.view.active{display:block}
+
+.cliente-selettore{display:block;font-weight:600;margin:14px 0 4px}.cliente-selettore select{display:block;width:100%;margin-top:6px;padding:11px;font-size:1rem}

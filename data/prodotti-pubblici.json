@@ -92,7 +92,8 @@
   "name": "CR7 Drive 10 bustine",
   "categories": [
    "Energia e Sport",
-   "Idratazione"
+   "Idratazione",
+   "Herbalife 24"
   ]
  },
  {
@@ -100,7 +101,8 @@
   "name": "CR7 Drive 20 porzioni",
   "categories": [
    "Energia e Sport",
-   "Idratazione"
+   "Idratazione",
+   "Herbalife 24"
   ]
  },
  {
@@ -536,14 +538,16 @@
   "code": "245A",
   "name": "Borraccia CR7 Drive",
   "categories": [
-   "Benessere"
+   "Benessere",
+   "Herbalife 24"
   ]
  },
  {
   "code": "8710",
   "name": "Borraccia H24 750 ml",
   "categories": [
-   "Benessere"
+   "Benessere",
+   "Herbalife 24"
   ]
  },
  {
@@ -655,14 +659,16 @@
   "code": "403K",
   "name": "H24 Rebuild Strength Cioccolato 1000 g",
   "categories": [
-   "Benessere"
+   "Benessere",
+   "Herbalife 24"
   ]
  },
  {
   "code": "486K",
   "name": "H24 Rebuild Strength Sachet",
   "categories": [
-   "Benessere"
+   "Benessere",
+   "Herbalife 24"
   ]
  },
  {
@@ -753,7 +759,8 @@
   "code": "488K",
   "name": "Herbalife24 Creatine+",
   "categories": [
-   "Benessere"
+   "Benessere",
+   "Herbalife 24"
   ]
  },
  {
@@ -998,7 +1005,8 @@
   "code": "8705",
   "name": "Super shaker H24",
   "categories": [
-   "Benessere"
+   "Benessere",
+   "Herbalife 24"
   ]
  },
  {
